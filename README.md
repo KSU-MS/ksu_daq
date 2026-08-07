@@ -2,8 +2,9 @@
 1. Download foxglove studio at https://github.com/foxglove/studio/releases 
 2. Connect to the Pi's network (KS7E)
 3. Open foxglove studio 
-4. Open a connection to the Pi's IP (192.168.1.7) on port 8765 
-5. Look at data
+4. Open a connection to the Pi's IP (192.168.1.8) on port 8765 IE ws://192.168.1.8:8765
+   
+6. Look at data
 
 # dev usage: 
 
