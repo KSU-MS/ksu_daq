@@ -1,33 +1,29 @@
 { lib
-, python311Packages
-, mcap_support_pkg
-, py_mcap_pkg
-, py_foxglove_websocket_pkg
-, asyncudp_pkg
-, hytech_np_proto_py
-, proto_gen_pkg
+, python3Packages
 }:
 
-python311Packages.buildPythonApplication {
+python3Packages.buildPythonApplication {
   pname = "py_data_acq";
   version = "1.0.1";
+  pyproject = true;
 
-  propagatedBuildInputs = [
-    python311Packages.cantools
-    python311Packages.systemd
-    python311Packages.websockets
-    python311Packages.pprintpp
-    python311Packages.can
-    python311Packages.pyserial-asyncio
-    asyncudp_pkg
-    python311Packages.lz4
-    python311Packages.zstandard
-    py_foxglove_websocket_pkg
-    python311Packages.protobuf
-    mcap_support_pkg
-    py_mcap_pkg
+  build-system = [ python3Packages.setuptools ];
+
+  dependencies = with python3Packages; [
+    cantools
+    systemd-python
+    websockets
+    pprintpp
+    python-can
+    pyserial-asyncio
+    asyncudp
+    lz4
+    zstandard
+    foxglove-websocket
+    protobuf
+    mcap-protobuf-support
+    mcap
     hytech_np_proto_py
-    proto_gen_pkg
   ];
 
   src = ./py_data_acq;

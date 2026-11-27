@@ -39,10 +39,8 @@ class HTProtobufFoxgloveServer(FoxgloveServer):
     async def __aexit__(self, exc_type: Any, exc_val: Any, traceback: Any):
         return await super().__aexit__(exc_type, exc_val, traceback)
 
+    # Cancellation (SIGINT) has to propagate, or the MCAP writer never finishes its file
     async def send_msgs_from_queue(self, queue: asyncio.Queue[QueueData]):
-        try:
-            data = await queue.get()
-            if data is not None:
-                await super().send_message(self.chan_id_dict[data.name], time.time_ns(), data.data)
-        except asyncio.CancelledError:
-            pass
+        data = await queue.get()
+        if data is not None:
+            await super().send_message(self.chan_id_dict[data.name], time.time_ns(), data.data)

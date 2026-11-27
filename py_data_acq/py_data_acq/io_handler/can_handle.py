@@ -21,8 +21,9 @@ def find_can_interface():
     return None
 
 
-def init_can():
-    can_interface = find_can_interface()
+def init_can(can_interface=None):
+    if can_interface is None:
+        can_interface = find_can_interface()
 
     if can_interface:
         print(f"Found CAN interface: {can_interface}")
@@ -44,9 +45,11 @@ def init_can():
     return bus
 
 
-async def can_receiver(can_msg_decoder: cantools.db.Database, message_classes, q1, q2):
+async def can_receiver(
+    can_msg_decoder: cantools.db.Database, message_classes, q1, q2, can_interface=None
+):
     # Get bus
-    can_bus = init_can()
+    can_bus = init_can(can_interface)
 
     # Set some asyncio vars
     loop = asyncio.get_event_loop()

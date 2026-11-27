@@ -4,10 +4,12 @@ from ..common import protobuf_helpers
 from ..common.common_types import QueueData
 
 
-async def serial_reciever(can_db: cantools.db.Database, message_classes, q1, q2):
+async def serial_reciever(
+    can_db: cantools.db.Database, message_classes, q1, q2, port="/dev/xboi"
+):
     # Start asyncio on the port
     reader, writer = await serial_asyncio.open_serial_connection(
-        url="/dev/xboi", baudrate=115200
+        url=port, baudrate=115200
     )
 
     while True:

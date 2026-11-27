@@ -3,137 +3,103 @@
   description = "python data aquisition flake";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-23.11";
-    utils.url = "github:numtide/flake-utils";
-    mcap-protobuf.url = "github:RCMast3r/mcap-protobuf-support-flake";
-    mcap.url = "github:RCMast3r/py_mcap_nix";
-    foxglove-websocket.url = "github:RCMast3r/py_foxglove_webserver_nix";
-    asyncudp.url = "github:RCMast3r/asyncudp_nix";
-    nix-proto.url = "github:notalltim/nix-proto";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
+    # The DBC per vehicle (vehicles.json) is only on this branch until it merges to main.
     can_pkg_flake = {
-      url = "github:KSU-MS/ksu-ms-dbc/ancient-pkgs";
+      url = "github:KSU-MS/ksu-ms-dbc/vcu-traction-pi";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, utils, mcap-protobuf, mcap, foxglove-websocket
-    , asyncudp, nix-proto, can_pkg_flake, ... }@inputs:
+  outputs = { self, nixpkgs, can_pkg_flake, ... }:
     let
-      makePackageSet = pkgs: {
-        py_data_acq_pkg = pkgs.py_data_acq_pkg;
-        py_dbc_proto_gen_pkg = pkgs.py_dbc_proto_gen_pkg;
-        proto_gen_pkg = pkgs.proto_gen_pkg;
-        hytech_np = pkgs.hytech_np;
-        hytech_np_proto_py = pkgs.hytech_np_proto_py;
-        default = pkgs.py_data_acq_pkg;
-      };
+      systems = [ "x86_64-linux" "aarch64-linux" ];
 
-      py_data_acq_overlay = final: prev: {
-        py_data_acq_pkg = final.callPackage ./default.nix { };
-      };
-      py_dbc_proto_gen_overlay = final: prev: {
-        py_dbc_proto_gen_pkg = final.callPackage ./dbc_proto_gen_script.nix { };
-      };
-      proto_gen_overlay = final: prev: {
-        proto_gen_pkg = final.callPackage ./dbc_proto_bin_gen.nix { };
-      };
-
-      nix_protos_overlays = nix-proto.generateOverlays' {
-        hytech_np = { proto_gen_pkg }:
-          nix-proto.mkProtoDerivation {
-            name = "hytech_np";
-            buildInputs = [ proto_gen_pkg ];
-            src = proto_gen_pkg.out + "/proto";
-            version = "1.0.0";
-          };
-      };
       my_overlays = [
-        py_dbc_proto_gen_overlay
-        py_data_acq_overlay
-        proto_gen_overlay
+        (final: prev: {
+          py_data_acq_pkg = final.callPackage ./default.nix { };
+          py_dbc_proto_gen_pkg = final.callPackage ./dbc_proto_gen_script.nix { };
+          proto_gen_pkg = final.callPackage ./dbc_proto_bin_gen.nix { };
+          pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+            (import ./nix/python-packages.nix { inherit (final) fetchgit; })
+            (pyfinal: pyprev: {
+              hytech_np_proto_py = pyfinal.callPackage ./nix/hytech-proto-py.nix {
+                inherit (final) proto_gen_pkg;
+              };
+            })
+          ];
+        })
         can_pkg_flake.overlays.default
-        mcap-protobuf.overlays.default
-        mcap.overlays.default
-        asyncudp.overlays.default
-        foxglove-websocket.overlays.default
-      ] ++ nix-proto.lib.overlayToList nix_protos_overlays;
-      system = builtins.currentSystem;
-      x86_pkgs = import nixpkgs {
-        system = "x86_64-linux";
-        # inherit system;
-        # system = builtins.currentSystem;
-        overlays = [ self.overlays.default ]
-          ++ nix-proto.lib.overlayToList nix_protos_overlays;
-      };
+      ];
 
-      arm_pkgs = import nixpkgs {
-        system = "aarch64-linux";
-        # inherit system;
-        # system = builtins.currentSystem;
-        overlays = [ self.overlays.default ]
-          ++ nix-proto.lib.overlayToList nix_protos_overlays;
-      };
-
-      packageSets = {
-        "x86_64-linux" = makePackageSet x86_pkgs;
-        "aarch64-linux" = makePackageSet arm_pkgs;
-        # Add more systems as needed
-      };
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
+        f (import nixpkgs {
+          inherit system;
+          overlays = [ self.overlays.default ];
+        }));
     in {
 
       overlays.default = nixpkgs.lib.composeManyExtensions my_overlays;
 
-      packages = packageSets;
-
-      devShells.x86_64-linux.default = x86_pkgs.mkShell rec {
-        # Update the name to something that suites your project.
-        name = "ksu_daq";
-        packages = with x86_pkgs; [
-          jq
-          py_data_acq_pkg
-          py_dbc_proto_gen_pkg
-          proto_gen_pkg
-          can_pkg
-          cmake
-          can-utils
-        ];
-
-        # Setting up the environment variables you need during development.
-        shellHook = let icon = "f121";
-        in ''
-          path=${x86_pkgs.proto_gen_pkg}
-          bin_path=$path"/bin"
-          dbc_path=${x86_pkgs.can_pkg}
-          export BIN_PATH=$bin_path
-          export DBC_PATH=$dbc_path
-
-          echo -e "PYTHONPATH=$PYTHONPATH\nBIN_PATH=$bin_path\nDBC_PATH=$dbc_path\n" > .env
-          export PS1="$(echo -e '\u${icon}') {\[$(tput sgr0)\]\[\033[38;5;228m\]\w\[$(tput sgr0)\]\[\033[38;5;15m\]} (${name}) \\$ \[$(tput sgr0)\]"
-        '';
+      # The logger as a systemd service; brings the overlay with it.
+      nixosModules.default = {
+        imports = [ ./module.nix ];
+        nixpkgs.overlays = [ self.overlays.default ];
       };
 
-      devShells.x86_64-linux.ci = x86_pkgs.mkShell rec {
-        # Update the name to something that suites your project.
-        name = "ksu_daq";
-        packages = with x86_pkgs; [
-          # Development Tools
-          py_dbc_proto_gen_pkg
-          proto_gen_pkg
-          can_pkg
-          protobuf
-        ];
+      packages = forAllSystems (pkgs: {
+        inherit (pkgs) py_data_acq_pkg py_dbc_proto_gen_pkg proto_gen_pkg can_pkg;
+        hytech_np_proto_py = pkgs.python3Packages.hytech_np_proto_py;
+        default = pkgs.py_data_acq_pkg;
+      });
 
-        shellHook =
-        ''
-          path=${x86_pkgs.proto_gen_pkg}
-          bin_path=$path"/bin"
-          dbc_path=${x86_pkgs.can_pkg}
-          export BIN_PATH=$bin_path
-          export DBC_PATH=$dbc_path
-        '';
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell rec {
+          # Update the name to something that suites your project.
+          name = "ksu_daq";
+          packages = with pkgs; [
+            jq
+            py_data_acq_pkg
+            py_dbc_proto_gen_pkg
+            proto_gen_pkg
+            can_pkg
+            cmake
+            can-utils
+          ];
 
-      };
+          # Setting up the environment variables you need during development.
+          shellHook = let icon = "f121";
+          in ''
+            path=${pkgs.proto_gen_pkg}
+            bin_path=$path"/bin"
+            dbc_path=${pkgs.can_pkg}
+            export BIN_PATH=$bin_path
+            export DBC_PATH=$dbc_path
 
+            echo -e "PYTHONPATH=$PYTHONPATH\nBIN_PATH=$bin_path\nDBC_PATH=$dbc_path\n" > .env
+            export PS1="$(echo -e '\u${icon}') {\[$(tput sgr0)\]\[\033[38;5;228m\]\w\[$(tput sgr0)\]\[\033[38;5;15m\]} (${name}) \\$ \[$(tput sgr0)\]"
+          '';
+        };
+
+        ci = pkgs.mkShell {
+          name = "ksu_daq";
+          packages = with pkgs; [
+            # Development Tools
+            py_dbc_proto_gen_pkg
+            proto_gen_pkg
+            can_pkg
+            protobuf
+          ];
+
+          shellHook = ''
+            path=${pkgs.proto_gen_pkg}
+            bin_path=$path"/bin"
+            dbc_path=${pkgs.can_pkg}
+            export BIN_PATH=$bin_path
+            export DBC_PATH=$dbc_path
+          '';
+        };
+      });
     };
 }
