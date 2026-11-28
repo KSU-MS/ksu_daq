@@ -79,6 +79,14 @@
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu-can-${vehicle}" pkg) pkgs.ksu_can
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq);
 
+      # Every vehicle's build runs its unit tests; the VM test needs KVM, so only where the
+      # laptops are
+      checks = forAllSystems (pkgs:
+        nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq
+        // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          vm-test = pkgs.callPackage ./nix/vm-test.nix { };
+        });
+
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell rec {
           # Update the name to something that suites your project.

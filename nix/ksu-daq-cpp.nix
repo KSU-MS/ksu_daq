@@ -33,12 +33,19 @@ stdenv.mkDerivation {
     "-DKSU_DBC_REV=${dbcRev}"
   ];
 
+  outputs = [ "out" "tests" ];
+
   doCheck = true;
   postCheck = ''
     want=$(grep -c '^message ' ${can}/share/ksu_can.proto)
     got=$(mcap list channels smoke.mcap | tail -n +2 | wc -l)
     echo "smoke.mcap: $got channels, $want messages in the schema"
     [ "$got" -eq "$want" ]
+  '';
+
+  # The SocketCAN tests, for the VM check (nix/vm-test.nix) that can create vcan interfaces
+  postInstall = ''
+    install -Dm755 socket_can_test $tests/bin/socket_can_test
   '';
 
   meta = {
