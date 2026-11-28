@@ -60,10 +60,15 @@ async def can_receiver(
         # Wait for the next message from the buffer
         msg = await reader.get_message()
         try:
+            # cantools takes IDs up to 0x7FF as standard unless told otherwise, and keys
+            # extended messages with bit 31 set (the DTI inverters use small extended IDs)
             decoded_msg = can_msg_decoder.decode_message(
-                msg.arbitration_id, msg.data, decode_containers=True
+                msg.arbitration_id, msg.data, decode_containers=True,
+                force_extended_id=msg.is_extended_id,
             )
-            msg = can_msg_decoder.get_message_by_frame_id(msg.arbitration_id)
+            msg = can_msg_decoder.get_message_by_frame_id(
+                msg.arbitration_id | (0x80000000 if msg.is_extended_id else 0)
+            )
             msg = protobuf_helpers.pack_protobuf_msg(
                 decoded_msg, msg.name.lower(), message_classes
             )

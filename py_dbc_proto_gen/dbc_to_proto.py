@@ -57,6 +57,15 @@ def append_proto_message_from_CAN_message(file, can_msg: can.message.Message):
                 + str(line_index)
                 + ";"
             )
+        elif (sig.length == 32 and not sig.is_signed):
+            # values past 2^31 don't fit an int32, and protobuf rejects them (the whole frame was dropped)
+            line = (
+                "    uint32 "
+                + create_field_name(sig.name)
+                + " = "
+                + str(line_index)
+                + ";"
+            )
         elif (sig.length > 1 and sig.length <=32):
             line = (
                 "    int32 "

@@ -20,7 +20,8 @@ add_compile_options(-Wall -Wextra)
 
 # An OBJECT library, so the generated descriptors are linked in even where no code names
 # a message type: the logger finds them by name in the generated pool.
-add_library(ksu_can OBJECT ${KSU_CAN_DIR}/src/ksu_can.pb.cc ${KSU_CAN_DIR}/src/can_frames.c)
+add_library(ksu_can OBJECT ${KSU_CAN_DIR}/src/ksu_can.pb.cc ${KSU_CAN_DIR}/src/can_frames.c
+  ${KSU_CAN_DIR}/src/ksu_can_decode.cpp)
 target_include_directories(ksu_can SYSTEM PUBLIC ${KSU_CAN_DIR}/include)
 target_link_libraries(ksu_can PUBLIC protobuf::libprotobuf)
 
@@ -43,6 +44,10 @@ if(BUILD_TESTING)
   add_executable(foxglove_smoke tests/foxglove_smoke.cpp)
   target_link_libraries(foxglove_smoke PRIVATE ksu_can foxglove_cpp)
   add_test(NAME foxglove_smoke COMMAND foxglove_smoke ${CMAKE_CURRENT_BINARY_DIR}/smoke.mcap)
+
+  add_executable(decode_test tests/decode_test.cpp)
+  target_link_libraries(decode_test PRIVATE ksu_can GTest::gtest)
+  add_test(NAME decode_test COMMAND decode_test ${KSU_CAN_DIR}/share/decode_vectors.txt)
 
   add_executable(socket_can_test tests/socket_can_test.cpp)
   target_link_libraries(socket_can_test PRIVATE ksu_daq_comms GTest::gtest_main)
