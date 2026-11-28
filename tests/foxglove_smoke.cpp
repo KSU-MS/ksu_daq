@@ -19,9 +19,9 @@ int main(int argc, const char* argv[]) {
     return 2;
   }
 
-  const auto* file = google::protobuf::DescriptorPool::generated_pool()->FindFileByName("hytech.proto");
+  const auto* file = google::protobuf::DescriptorPool::generated_pool()->FindFileByName("ksu_can.proto");
   if (file == nullptr || file->message_type_count() == 0) {
-    std::cerr << "hytech.proto is not compiled in\n";
+    std::cerr << "ksu_can.proto is not compiled in\n";
     return 1;
   }
 

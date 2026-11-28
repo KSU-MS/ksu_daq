@@ -23,7 +23,7 @@ python3Packages.buildPythonApplication {
     protobuf
     mcap-protobuf-support
     mcap
-    hytech_np_proto_py
+    ksu_can_proto_py
   ];
 
   src = ./py_data_acq;

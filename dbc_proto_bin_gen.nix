@@ -11,7 +11,7 @@ pkgs.stdenv.mkDerivation rec {
   buildPhase = ''
     # Run the Python script
     dbc_to_proto.py ${can_pkg}
-    protoc --include_imports --descriptor_set_out=hytech.bin hytech.proto
+    protoc --include_imports --descriptor_set_out=ksu_can.bin ksu_can.proto
   '';
 
   # Specify the output of the build process
@@ -19,7 +19,7 @@ pkgs.stdenv.mkDerivation rec {
   installPhase = ''
     mkdir -p $out/proto
     mkdir -p $out/bin
-    cp hytech.proto $out/proto
-    cp hytech.bin $out/bin
+    cp ksu_can.proto $out/proto
+    cp ksu_can.bin $out/bin
   '';
 }

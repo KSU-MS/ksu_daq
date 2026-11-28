@@ -1,9 +1,9 @@
-# hytech.proto compiled for Python, importable as `from hytech_np_proto_py import hytech_pb2`
+# ksu_can.proto compiled for Python, importable as `from ksu_can_proto_py import ksu_can_pb2`
 # (the module name nix-proto used to generate).
 { buildPythonPackage, python, protobuf, buildPackages, proto_gen_pkg }:
 
 buildPythonPackage {
-  pname = "hytech_np_proto_py";
+  pname = "ksu_can_proto_py";
   version = "1.0.0";
   format = "other";
 
@@ -13,18 +13,18 @@ buildPythonPackage {
 
   buildPhase = ''
     runHook preBuild
-    mkdir hytech_np_proto_py
-    touch hytech_np_proto_py/__init__.py
-    protoc --python_out=hytech_np_proto_py hytech.proto
+    mkdir ksu_can_proto_py
+    touch ksu_can_proto_py/__init__.py
+    protoc --python_out=ksu_can_proto_py ksu_can.proto
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
     mkdir -p $out/${python.sitePackages}
-    cp -r hytech_np_proto_py $out/${python.sitePackages}/
+    cp -r ksu_can_proto_py $out/${python.sitePackages}/
     runHook postInstall
   '';
 
-  pythonImportsCheck = [ "hytech_np_proto_py.hytech_pb2" ];
+  pythonImportsCheck = [ "ksu_can_proto_py.ksu_can_pb2" ];
 }

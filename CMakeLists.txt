@@ -17,7 +17,7 @@ foxglove_sdk_add_cpp_library(foxglove_cpp TYPE STATIC)
 
 # An OBJECT library, so the generated descriptors are linked in even where no code names
 # a message type: the logger finds them by name in the generated pool.
-add_library(ksu_can OBJECT ${KSU_CAN_DIR}/src/hytech.pb.cc ${KSU_CAN_DIR}/src/ksu_can.c)
+add_library(ksu_can OBJECT ${KSU_CAN_DIR}/src/ksu_can.pb.cc ${KSU_CAN_DIR}/src/can_frames.c)
 target_include_directories(ksu_can PUBLIC ${KSU_CAN_DIR}/include)
 target_link_libraries(ksu_can PUBLIC protobuf::libprotobuf)
 

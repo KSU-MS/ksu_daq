@@ -22,7 +22,7 @@ stdenv.mkDerivation {
 
   doCheck = true;
   postCheck = ''
-    want=$(grep -c '^message ' ${can}/share/hytech.proto)
+    want=$(grep -c '^message ' ${can}/share/ksu_can.proto)
     got=$(mcap list channels smoke.mcap | tail -n +2 | wc -l)
     echo "smoke.mcap: $got channels, $want messages in the schema"
     [ "$got" -eq "$want" ]

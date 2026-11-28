@@ -27,8 +27,8 @@ in
 
     schema = lib.mkOption {
       type = lib.types.path;
-      default = "${pkgs.proto_gen_pkg}/bin/hytech.bin";
-      defaultText = lib.literalExpression ''"''${pkgs.proto_gen_pkg}/bin/hytech.bin"'';
+      default = "${pkgs.proto_gen_pkg}/bin/ksu_can.bin";
+      defaultText = lib.literalExpression ''"''${pkgs.proto_gen_pkg}/bin/ksu_can.bin"'';
       description = "Protobuf descriptor set for Foxglove and the MCAP schemas.";
     };
 

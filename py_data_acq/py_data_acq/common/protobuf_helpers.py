@@ -1,4 +1,4 @@
-from hytech_np_proto_py import hytech_pb2
+from ksu_can_proto_py import ksu_can_pb2
 import google.protobuf.message_factory
 from cantools.database import *
 
@@ -7,14 +7,14 @@ def get_msg_names_and_classes():
     message_names = []
     message_classes = {}
     # Iterate through all attributes in the generated module
-    for attr_name in dir(hytech_pb2):
+    for attr_name in dir(ksu_can_pb2):
         # Check if the attribute is a class and if it's a message type
-        attr = getattr(hytech_pb2, attr_name)
+        attr = getattr(ksu_can_pb2, attr_name)
         if isinstance(attr, type) and hasattr(attr, "DESCRIPTOR"):
             message_names.append(attr.DESCRIPTOR.name)
             message_classes[attr.DESCRIPTOR.name] = (
                 google.protobuf.message_factory.GetMessageClass(
-                    hytech_pb2.DESCRIPTOR.message_types_by_name.get(
+                    ksu_can_pb2.DESCRIPTOR.message_types_by_name.get(
                         attr.DESCRIPTOR.name
                     )
                 )

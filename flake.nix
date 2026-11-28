@@ -40,7 +40,7 @@
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (import ./nix/python-packages.nix { inherit (final) fetchgit; })
             (pyfinal: pyprev: {
-              hytech_np_proto_py = pyfinal.callPackage ./nix/hytech-proto-py.nix {
+              ksu_can_proto_py = pyfinal.callPackage ./nix/ksu-can-proto-py.nix {
                 inherit (final) proto_gen_pkg;
               };
             })
@@ -66,7 +66,7 @@
 
       packages = forAllSystems (pkgs: {
         inherit (pkgs) py_data_acq_pkg py_dbc_proto_gen_pkg proto_gen_pkg can_pkg foxglove-sdk;
-        hytech_np_proto_py = pkgs.python3Packages.hytech_np_proto_py;
+        ksu_can_proto_py = pkgs.python3Packages.ksu_can_proto_py;
         default = pkgs.py_data_acq_pkg;
       }
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu-can-${vehicle}" pkg) pkgs.ksu_can

@@ -4,5 +4,5 @@ __pycache__/
 result
 result/
 .env
-hytech.proto
+ksu_can.proto
 dbc_to.proto

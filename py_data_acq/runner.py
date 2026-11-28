@@ -36,10 +36,10 @@ async def fxglv_websocket_consume_data(queue, foxglove_server):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="CAN to MCAP and Foxglove logger")
-    # The old positional form: the directories holding hytech.bin and car.dbc
+    # The old positional form: the directories holding ksu_can.bin and car.dbc
     parser.add_argument("bin_dir", nargs="?", default=os.environ.get("BIN_PATH"))
     parser.add_argument("dbc_dir", nargs="?", default=os.environ.get("DBC_PATH"))
-    parser.add_argument("--schema", help="protobuf descriptor set (default: <bin_dir>/hytech.bin)")
+    parser.add_argument("--schema", help="protobuf descriptor set (default: <bin_dir>/ksu_can.bin)")
     parser.add_argument("--dbc", help="DBC file (default: <dbc_dir>/car.dbc)")
     parser.add_argument("--recordings", default=".", help="directory for MCAP files")
     parser.add_argument("--can-interface", help="SocketCAN interface (default: the first can*, else vcan0)")
@@ -48,7 +48,7 @@ def parse_args(argv=None):
     if args.schema is None:
         if args.bin_dir is None:
             parser.error("give --schema, a bin_dir or BIN_PATH")
-        args.schema = os.path.join(args.bin_dir, "hytech.bin")
+        args.schema = os.path.join(args.bin_dir, "ksu_can.bin")
     if args.dbc is None:
         if args.dbc_dir is None:
             parser.error("give --dbc, a dbc_dir or DBC_PATH")
