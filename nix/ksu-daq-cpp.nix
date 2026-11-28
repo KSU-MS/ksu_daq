@@ -1,7 +1,7 @@
 # The C++ logger and controller for one vehicle. The checks run the unit tests (the SocketCAN ones skip in
 # the sandbox, which can't create vcan interfaces) and the smoke test, which writes an MCAP
 # with one channel per message of the vehicle's schema and checks it with the mcap CLI.
-{ lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, tomlplusplus, mcap-cli, ksu_can, vehicle
+{ lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, tomlplusplus, nlohmann_json, mcap-cli, ksu_can, vehicle
 , daqRev ? "unknown", dbcRev ? "unknown" }:
 
 let
@@ -23,13 +23,17 @@ stdenv.mkDerivation {
       ../ksu_daq_core
       ../ksu_daq_logging
       ../ksu_daq_models
-      (lib.fileset.maybeMissing ../vehicle_params)
+      ../ksu_daq_plant_app
+      ../ksu_daq_sim
+      ../plant
+      ../tracks
+      ../vehicle_params
       ../tests
     ];
   };
 
   nativeBuildInputs = [ cmake mcap-cli ];
-  buildInputs = [ protobuf foxglove-sdk spdlog gtest tomlplusplus ];
+  buildInputs = [ protobuf foxglove-sdk spdlog gtest tomlplusplus nlohmann_json ];
 
   cmakeFlags = [
     "-DKSU_CAN_DIR=${can}"
@@ -51,9 +55,9 @@ stdenv.mkDerivation {
   # The SocketCAN tests, for the VM check (nix/vm-test.nix) that can create vcan interfaces
   postInstall = ''
     install -Dm755 socket_can_test $tests/bin/socket_can_test
-    if [ -d $src/vehicle_params ]; then
-      mkdir -p $out/share && cp -r $src/vehicle_params $out/share/
-    fi
+    mkdir -p $out/share
+    cp -r $src/vehicle_params $src/tracks $out/share/
+    mkdir -p $out/share/plant && cp $src/plant/*.json $out/share/plant/
   '';
 
   meta = {

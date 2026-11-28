@@ -1,0 +1,919 @@
+{
+ "schema": 1,
+ "vehicle": "awd_emrax_amk",
+ "generated_by": "kmslap export-plant, python-data-analysis e2296c2, CasADi 3.8.2",
+ "c_file": "car_step_amk.c",
+ "function": "car_step_amk",
+ "call": "int f(const double** arg, double** res, long long* iw, double* w, int mem); arg = {state, inputs, params}, res = {next_state, outputs}; sizes from f_work(); returns 0 on success. casadi_int = long long",
+ "dt": 0.0002,
+ "substeps": 1,
+ "rates": "kmslap steps at 1/dt (5 kHz). The driver and VCU commands change at their own rates (driver 100 Hz in drive()) and are held between",
+ "pack": "The model has its own pack (soc, pack_temp states; OCV(SOC), R(T)). To use the BMS sim instead: params pack_ext = 1, pack_ext_v_oc / pack_ext_r from it each exchange, and write its soc / pack_temp into the state; give it outputs.bus_i",
+ "regen": "regen_enabled = 1 here (RegenPolicy() defaults, 230 N m), so a negative torque_cmd generates; set 0 for a motoring-only car",
+ "state": [
+  {
+   "index": 0,
+   "name": "X",
+   "unit": "m",
+   "meaning": "position, world frame (track frame: x east, y north)"
+  },
+  {
+   "index": 1,
+   "name": "Y",
+   "unit": "m",
+   "meaning": "position, world frame"
+  },
+  {
+   "index": 2,
+   "name": "psi",
+   "unit": "rad",
+   "meaning": "heading, counter-clockwise from +X"
+  },
+  {
+   "index": 3,
+   "name": "vx",
+   "unit": "m/s",
+   "meaning": "velocity along the body x axis (forward)"
+  },
+  {
+   "index": 4,
+   "name": "vy",
+   "unit": "m/s",
+   "meaning": "velocity along the body y axis (left)"
+  },
+  {
+   "index": 5,
+   "name": "r",
+   "unit": "rad/s",
+   "meaning": "yaw rate, + counter-clockwise"
+  },
+  {
+   "index": 6,
+   "name": "omega_fl",
+   "unit": "rad/s",
+   "meaning": "wheel speed, fl"
+  },
+  {
+   "index": 7,
+   "name": "omega_fr",
+   "unit": "rad/s",
+   "meaning": "wheel speed, fr"
+  },
+  {
+   "index": 8,
+   "name": "omega_rl",
+   "unit": "rad/s",
+   "meaning": "wheel speed, rl"
+  },
+  {
+   "index": 9,
+   "name": "omega_rr",
+   "unit": "rad/s",
+   "meaning": "wheel speed, rr"
+  },
+  {
+   "index": 10,
+   "name": "kappa_fl",
+   "unit": "1",
+   "meaning": "longitudinal slip (relaxation-length state), fl"
+  },
+  {
+   "index": 11,
+   "name": "kappa_fr",
+   "unit": "1",
+   "meaning": "longitudinal slip (relaxation-length state), fr"
+  },
+  {
+   "index": 12,
+   "name": "kappa_rl",
+   "unit": "1",
+   "meaning": "longitudinal slip (relaxation-length state), rl"
+  },
+  {
+   "index": 13,
+   "name": "kappa_rr",
+   "unit": "1",
+   "meaning": "longitudinal slip (relaxation-length state), rr"
+  },
+  {
+   "index": 14,
+   "name": "alpha_fl",
+   "unit": "rad",
+   "meaning": "slip angle (relaxation-length state), fl"
+  },
+  {
+   "index": 15,
+   "name": "alpha_fr",
+   "unit": "rad",
+   "meaning": "slip angle (relaxation-length state), fr"
+  },
+  {
+   "index": 16,
+   "name": "alpha_rl",
+   "unit": "rad",
+   "meaning": "slip angle (relaxation-length state), rl"
+  },
+  {
+   "index": 17,
+   "name": "alpha_rr",
+   "unit": "rad",
+   "meaning": "slip angle (relaxation-length state), rr"
+  },
+  {
+   "index": 18,
+   "name": "ax_filt",
+   "unit": "m/s^2",
+   "meaning": "ax lagged by pitch_tau: drives longitudinal load transfer"
+  },
+  {
+   "index": 19,
+   "name": "ay_filt",
+   "unit": "m/s^2",
+   "meaning": "ay lagged by roll_tau: drives lateral load transfer"
+  },
+  {
+   "index": 20,
+   "name": "t_lagged",
+   "unit": "N m",
+   "meaning": "the EMRAX's torque after the inverter lag (torque_tau), before limits"
+  },
+  {
+   "index": 21,
+   "name": "bus_v",
+   "unit": "V",
+   "meaning": "DC bus voltage, from the step before (the motor map reads it)"
+  },
+  {
+   "index": 22,
+   "name": "soc",
+   "unit": "1",
+   "meaning": "pack state of charge"
+  },
+  {
+   "index": 23,
+   "name": "pack_temp",
+   "unit": "degC",
+   "meaning": "pack temperature (lumped)"
+  },
+  {
+   "index": 24,
+   "name": "hub_t_fl",
+   "unit": "N m",
+   "meaning": "hub motor torque after the inverter lag, fl"
+  },
+  {
+   "index": 25,
+   "name": "hub_t_fr",
+   "unit": "N m",
+   "meaning": "hub motor torque after the inverter lag, fr"
+  },
+  {
+   "index": 26,
+   "name": "hub_t_rl",
+   "unit": "N m",
+   "meaning": "hub motor torque after the inverter lag, rl"
+  },
+  {
+   "index": 27,
+   "name": "hub_t_rr",
+   "unit": "N m",
+   "meaning": "hub motor torque after the inverter lag, rr"
+  },
+  {
+   "index": 28,
+   "name": "charge_peak_used",
+   "unit": "s",
+   "meaning": "seconds of the cells' charge peak used (Pack.step)"
+  }
+ ],
+ "inputs": [
+  {
+   "index": 0,
+   "name": "torque_cmd",
+   "unit": "N m",
+   "meaning": "the EMRAX inverter's torque command at the motor shaft, BEFORE its lag (the model lags it by torque_tau, then applies the motor map, 80 kW and the pack). Negative generates when regen_enabled. The VCU's command goes here"
+  },
+  {
+   "index": 1,
+   "name": "steer",
+   "unit": "rad",
+   "meaning": "road wheel angle, + left (the driver's: steering wheel angle / steer_ratio)"
+  },
+  {
+   "index": 2,
+   "name": "brake_torque",
+   "unit": "N m",
+   "meaning": "hydraulic brake torque summed over the wheels (the driver's: pedal x max_brake_torque), split front/rear by brake_bias_front"
+  },
+  {
+   "index": 3,
+   "name": "drs",
+   "unit": "1",
+   "meaning": "wing position 0 closed .. 1 open (aero blends between closed and drs_*_open)"
+  },
+  {
+   "index": 4,
+   "name": "hub_cmd_fl",
+   "unit": "N m",
+   "meaning": "hub motor torque command at the motor, before its lag, fl; ignored where the variant has no hub motor"
+  },
+  {
+   "index": 5,
+   "name": "hub_cmd_fr",
+   "unit": "N m",
+   "meaning": "hub motor torque command at the motor, before its lag, fr; ignored where the variant has no hub motor"
+  },
+  {
+   "index": 6,
+   "name": "hub_cmd_rl",
+   "unit": "N m",
+   "meaning": "hub motor torque command at the motor, before its lag, rl; ignored where the variant has no hub motor"
+  },
+  {
+   "index": 7,
+   "name": "hub_cmd_rr",
+   "unit": "N m",
+   "meaning": "hub motor torque command at the motor, before its lag, rr; ignored where the variant has no hub motor"
+  }
+ ],
+ "outputs": [
+  {
+   "index": 0,
+   "name": "ax",
+   "unit": "m/s^2",
+   "meaning": "body x acceleration, what an IMU at the CG reads (no gravity)"
+  },
+  {
+   "index": 1,
+   "name": "ay",
+   "unit": "m/s^2",
+   "meaning": "body y acceleration, + left, IMU at the CG"
+  },
+  {
+   "index": 2,
+   "name": "fx_fl",
+   "unit": "N",
+   "meaning": "tire longitudinal force, wheel frame, fl"
+  },
+  {
+   "index": 3,
+   "name": "fx_fr",
+   "unit": "N",
+   "meaning": "tire longitudinal force, wheel frame, fr"
+  },
+  {
+   "index": 4,
+   "name": "fx_rl",
+   "unit": "N",
+   "meaning": "tire longitudinal force, wheel frame, rl"
+  },
+  {
+   "index": 5,
+   "name": "fx_rr",
+   "unit": "N",
+   "meaning": "tire longitudinal force, wheel frame, rr"
+  },
+  {
+   "index": 6,
+   "name": "fy_fl",
+   "unit": "N",
+   "meaning": "tire lateral force, wheel frame, fl"
+  },
+  {
+   "index": 7,
+   "name": "fy_fr",
+   "unit": "N",
+   "meaning": "tire lateral force, wheel frame, fr"
+  },
+  {
+   "index": 8,
+   "name": "fy_rl",
+   "unit": "N",
+   "meaning": "tire lateral force, wheel frame, rl"
+  },
+  {
+   "index": 9,
+   "name": "fy_rr",
+   "unit": "N",
+   "meaning": "tire lateral force, wheel frame, rr"
+  },
+  {
+   "index": 10,
+   "name": "fz_fl",
+   "unit": "N",
+   "meaning": "tire normal load, fl"
+  },
+  {
+   "index": 11,
+   "name": "fz_fr",
+   "unit": "N",
+   "meaning": "tire normal load, fr"
+  },
+  {
+   "index": 12,
+   "name": "fz_rl",
+   "unit": "N",
+   "meaning": "tire normal load, rl"
+  },
+  {
+   "index": 13,
+   "name": "fz_rr",
+   "unit": "N",
+   "meaning": "tire normal load, rr"
+  },
+  {
+   "index": 14,
+   "name": "motor_torque",
+   "unit": "N m",
+   "meaning": "the EMRAX's delivered torque (after map, 80 kW, pack limits, regen)"
+  },
+  {
+   "index": 15,
+   "name": "bus_i",
+   "unit": "A",
+   "meaning": "DC bus current, + out of the pack: what the BMS sim takes"
+  },
+  {
+   "index": 16,
+   "name": "motor_rpm",
+   "unit": "rpm",
+   "meaning": "EMRAX speed (diff carrier x final_drive)"
+  },
+  {
+   "index": 17,
+   "name": "drag",
+   "unit": "N",
+   "meaning": "aero drag"
+  },
+  {
+   "index": 18,
+   "name": "diff_torque",
+   "unit": "N m",
+   "meaning": "LSD locking torque across the rear wheels"
+  },
+  {
+   "index": 19,
+   "name": "pack_heat",
+   "unit": "W",
+   "meaning": "I^2 R in the pack"
+  },
+  {
+   "index": 20,
+   "name": "pack_v_oc",
+   "unit": "V",
+   "meaning": "pack open-circuit voltage used this step"
+  },
+  {
+   "index": 21,
+   "name": "pack_resistance",
+   "unit": "ohm",
+   "meaning": "pack resistance used this step"
+  },
+  {
+   "index": 22,
+   "name": "hub_torque_fl",
+   "unit": "N m",
+   "meaning": "hub motor delivered torque, fl"
+  },
+  {
+   "index": 23,
+   "name": "hub_torque_fr",
+   "unit": "N m",
+   "meaning": "hub motor delivered torque, fr"
+  },
+  {
+   "index": 24,
+   "name": "hub_torque_rl",
+   "unit": "N m",
+   "meaning": "hub motor delivered torque, rl"
+  },
+  {
+   "index": 25,
+   "name": "hub_torque_rr",
+   "unit": "N m",
+   "meaning": "hub motor delivered torque, rr"
+  },
+  {
+   "index": 26,
+   "name": "hub_power",
+   "unit": "W",
+   "meaning": "hub motors' electrical power"
+  },
+  {
+   "index": 27,
+   "name": "drive_power",
+   "unit": "W",
+   "meaning": "all motors' electrical drive power"
+  }
+ ],
+ "params": [
+  {
+   "index": 0,
+   "name": "mass",
+   "value": 302.4,
+   "unit": "kg",
+   "meaning": "car + driver; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+  },
+  {
+   "index": 1,
+   "name": "cg_height",
+   "value": 0.27319874338624345,
+   "unit": "m",
+   "meaning": "carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+  },
+  {
+   "index": 2,
+   "name": "wheelbase",
+   "value": 1.61544,
+   "unit": "m",
+   "meaning": "carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+  },
+  {
+   "index": 3,
+   "name": "front_weight",
+   "value": 0.5224206349206348,
+   "unit": "1",
+   "meaning": "static fraction of weight on the front axle; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+  },
+  {
+   "index": 4,
+   "name": "tire_radius",
+   "value": 0.229,
+   "unit": "m",
+   "meaning": "loaded radius; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+  },
+  {
+   "index": 5,
+   "name": "final_drive",
+   "value": 4.18,
+   "unit": "1",
+   "meaning": "motor rev / wheel rev: the VCU's GEAR_RATIO (kms-vcu include/parameters.hpp); not measured"
+  },
+  {
+   "index": 6,
+   "name": "driveline_eff",
+   "value": 0.95,
+   "unit": "1",
+   "meaning": "chain + bearings"
+  },
+  {
+   "index": 7,
+   "name": "motor_eff",
+   "value": 0.9,
+   "unit": "1",
+   "meaning": "motor * inverter, battery -> shaft"
+  },
+  {
+   "index": 8,
+   "name": "cda",
+   "value": 1.3,
+   "unit": "m^2",
+   "meaning": "KS7e aero tests 2024-07-06, coast-downs: 1.2-1.45, middle taken; wing closed"
+  },
+  {
+   "index": 9,
+   "name": "cla",
+   "value": 1.69,
+   "unit": "m^2",
+   "meaning": "KS7e aero tests 2024-07-06, shock pots calibrated by load transfer; wing closed"
+  },
+  {
+   "index": 10,
+   "name": "aero_front",
+   "value": 0.45,
+   "unit": "1",
+   "meaning": "KS7e aero tests 2024-07-06; fraction of downforce on the front axle"
+  },
+  {
+   "index": 11,
+   "name": "rho",
+   "value": 1.226,
+   "unit": "kg/m^3",
+   "meaning": "air density"
+  },
+  {
+   "index": 12,
+   "name": "crr",
+   "value": 0.015,
+   "unit": "1",
+   "meaning": "rolling resistance coefficient"
+  },
+  {
+   "index": 13,
+   "name": "wheel_inertia",
+   "value": 0.1,
+   "unit": "kg m^2",
+   "meaning": "per wheel + tire"
+  },
+  {
+   "index": 14,
+   "name": "rear_driveline_inertia",
+   "value": 0.01,
+   "unit": "kg m^2",
+   "meaning": "sprocket / diff / axle, wheel side"
+  },
+  {
+   "index": 15,
+   "name": "pitch_tau",
+   "value": 0.05,
+   "unit": "s",
+   "meaning": "first-order lag on the acceleration used for longitudinal load transfer"
+  },
+  {
+   "index": 16,
+   "name": "roll_tau",
+   "value": 0.05,
+   "unit": "s",
+   "meaning": "lag on lateral load transfer (roll)"
+  },
+  {
+   "index": 17,
+   "name": "torque_tau",
+   "value": 0.03,
+   "unit": "s",
+   "meaning": "inverter torque response lag; KS5e logs show 30-60 ms command to feedback, part logging latency"
+  },
+  {
+   "index": 18,
+   "name": "power_limit",
+   "value": 80000.0,
+   "unit": "W",
+   "meaning": "at the accumulator, FSAE EV.3.3.1"
+  },
+  {
+   "index": 19,
+   "name": "track_front",
+   "value": 1.22,
+   "unit": "m",
+   "meaning": ""
+  },
+  {
+   "index": 20,
+   "name": "track_rear",
+   "value": 1.2,
+   "unit": "m",
+   "meaning": ""
+  },
+  {
+   "index": 21,
+   "name": "yaw_inertia",
+   "value": 110.0,
+   "unit": "kg m^2",
+   "meaning": "about the CG, with driver"
+  },
+  {
+   "index": 22,
+   "name": "roll_stiffness_front",
+   "value": 0.5,
+   "unit": "1",
+   "meaning": "front share of lateral load transfer"
+  },
+  {
+   "index": 23,
+   "name": "diff_preload",
+   "value": 15.0,
+   "unit": "N m",
+   "meaning": "Drexler LSD preload across the clutches"
+  },
+  {
+   "index": 24,
+   "name": "diff_lock_drive",
+   "value": 0.4,
+   "unit": "1",
+   "meaning": "Drexler LSD locking per input torque, drive"
+  },
+  {
+   "index": 25,
+   "name": "diff_lock_coast",
+   "value": 0.3,
+   "unit": "1",
+   "meaning": "Drexler LSD locking per input torque, coast"
+  },
+  {
+   "index": 26,
+   "name": "diff_slip_eps",
+   "value": 2.0,
+   "unit": "rad/s",
+   "meaning": "wheel speed difference below which the clutches stick (sim smoothing)"
+  },
+  {
+   "index": 27,
+   "name": "brake_bias_front",
+   "value": 0.65,
+   "unit": "1",
+   "meaning": "front share of brake torque"
+  },
+  {
+   "index": 28,
+   "name": "drs_cda_open",
+   "value": 1.14,
+   "unit": "m^2",
+   "meaning": "wing open; from typical rear-wing shares (no DRS test)"
+  },
+  {
+   "index": 29,
+   "name": "drs_cla_open",
+   "value": 1.22,
+   "unit": "m^2",
+   "meaning": "wing open; from typical rear-wing shares (no DRS test)"
+  },
+  {
+   "index": 30,
+   "name": "drs_aero_front_open",
+   "value": 0.62,
+   "unit": "1",
+   "meaning": "wing open; from typical rear-wing shares (no DRS test)"
+  },
+  {
+   "index": 31,
+   "name": "regen_inverter_eff",
+   "value": 0.97,
+   "unit": "1",
+   "meaning": "AC -> DC generating"
+  },
+  {
+   "index": 32,
+   "name": "regen_coulombic_eff",
+   "value": 0.99,
+   "unit": "1",
+   "meaning": "charge stored / charge pushed in"
+  },
+  {
+   "index": 33,
+   "name": "regen_min_speed",
+   "value": 1.3888888888888888,
+   "unit": "m/s",
+   "meaning": "no regen below (5 km/h, FSAE-style)"
+  },
+  {
+   "index": 34,
+   "name": "regen_fade_speed",
+   "value": 2.2222222222222223,
+   "unit": "m/s",
+   "meaning": "full regen above (8 km/h), linear fade between"
+  },
+  {
+   "index": 35,
+   "name": "relaxation_length",
+   "value": 0.15,
+   "unit": "m",
+   "meaning": "tire longitudinal relaxation length"
+  },
+  {
+   "index": 36,
+   "name": "relaxation_length_lat",
+   "value": 0.3,
+   "unit": "m",
+   "meaning": "tire lateral relaxation length"
+  },
+  {
+   "index": 37,
+   "name": "tire_scale",
+   "value": 0.6,
+   "unit": "1",
+   "meaning": "grip scale on the Pacejka table (default_tire: 0.6, ESTIMATE)"
+  },
+  {
+   "index": 38,
+   "name": "rotor_inertia",
+   "value": 0.0421,
+   "unit": "kg m^2",
+   "meaning": "EMRAX rotor"
+  },
+  {
+   "index": 39,
+   "name": "pack_series",
+   "value": 144.0,
+   "unit": "1",
+   "meaning": "cells in series"
+  },
+  {
+   "index": 40,
+   "name": "pack_capacity_ah",
+   "value": 13.0,
+   "unit": "A h",
+   "meaning": "pack capacity"
+  },
+  {
+   "index": 41,
+   "name": "pack_resistance_25c",
+   "value": 0.216,
+   "unit": "ohm",
+   "meaning": "pack resistance at 25 C"
+  },
+  {
+   "index": 42,
+   "name": "pack_max_current",
+   "value": 149.5,
+   "unit": "A",
+   "meaning": "continuous discharge limit"
+  },
+  {
+   "index": 43,
+   "name": "pack_thermal_mass",
+   "value": 38736.00000000001,
+   "unit": "J/K",
+   "meaning": ""
+  },
+  {
+   "index": 44,
+   "name": "pack_h_a",
+   "value": 15.0,
+   "unit": "W/K",
+   "meaning": ""
+  },
+  {
+   "index": 45,
+   "name": "pack_ambient_c",
+   "value": 25.0,
+   "unit": "degC",
+   "meaning": ""
+  },
+  {
+   "index": 46,
+   "name": "pack_resistance_temp_coeff",
+   "value": 0.02,
+   "unit": "1/K",
+   "meaning": ""
+  },
+  {
+   "index": 47,
+   "name": "pack_v_cell_min",
+   "value": 3.0,
+   "unit": "V",
+   "meaning": ""
+  },
+  {
+   "index": 48,
+   "name": "pack_v_cell_max",
+   "value": 4.28,
+   "unit": "V",
+   "meaning": ""
+  },
+  {
+   "index": 49,
+   "name": "pack_max_charge_current",
+   "value": 65.0,
+   "unit": "A",
+   "meaning": "continuous charge limit"
+  },
+  {
+   "index": 50,
+   "name": "pack_peak_charge_current",
+   "value": 234.0,
+   "unit": "A",
+   "meaning": "charge peak"
+  },
+  {
+   "index": 51,
+   "name": "pack_peak_charge_s",
+   "value": 2.0,
+   "unit": "s",
+   "meaning": ""
+  },
+  {
+   "index": 52,
+   "name": "regen_enabled",
+   "value": 1.0,
+   "unit": "1",
+   "meaning": "1: a negative torque_cmd generates; 0: motoring only"
+  },
+  {
+   "index": 53,
+   "name": "regen_max_torque",
+   "value": 230.0,
+   "unit": "N m",
+   "meaning": "the inverter's regen torque limit"
+  },
+  {
+   "index": 54,
+   "name": "pack_ext",
+   "value": 0.0,
+   "unit": "1",
+   "meaning": "1: use pack_ext_v_oc / pack_ext_r (an external pack, e.g. the BMS sim) instead of the model's own OCV(SOC) and R(T); set soc / pack_temp states from it too"
+  },
+  {
+   "index": 55,
+   "name": "pack_ext_v_oc",
+   "value": 0.0,
+   "unit": "V",
+   "meaning": "external pack open-circuit voltage (pack_ext = 1)"
+  },
+  {
+   "index": 56,
+   "name": "pack_ext_r",
+   "value": 0.0,
+   "unit": "ohm",
+   "meaning": "external pack resistance (pack_ext = 1)"
+  },
+  {
+   "index": 57,
+   "name": "central_drive",
+   "value": 1.0,
+   "unit": "1",
+   "meaning": "1: the EMRAX drives the rear axle through chain + LSD"
+  },
+  {
+   "index": 58,
+   "name": "hub_fl",
+   "value": 1.0,
+   "unit": "1",
+   "meaning": "1: a hub motor at fl"
+  },
+  {
+   "index": 59,
+   "name": "hub_fr",
+   "value": 1.0,
+   "unit": "1",
+   "meaning": "1: a hub motor at fr"
+  },
+  {
+   "index": 60,
+   "name": "hub_rl",
+   "value": 0.0,
+   "unit": "1",
+   "meaning": "1: a hub motor at rl"
+  },
+  {
+   "index": 61,
+   "name": "hub_rr",
+   "value": 0.0,
+   "unit": "1",
+   "meaning": "1: a hub motor at rr"
+  },
+  {
+   "index": 62,
+   "name": "hub_ratio",
+   "value": 13.0,
+   "unit": "1",
+   "meaning": "hub gearbox reduction"
+  },
+  {
+   "index": 63,
+   "name": "hub_gear_eff",
+   "value": 0.97,
+   "unit": "1",
+   "meaning": ""
+  },
+  {
+   "index": 64,
+   "name": "hub_rotor_inertia",
+   "value": 0.00027,
+   "unit": "kg m^2",
+   "meaning": "hub motor rotor"
+  },
+  {
+   "index": 65,
+   "name": "dt",
+   "value": 0.0002,
+   "unit": "s",
+   "meaning": "the step's time step (the sim's: 2e-4, no substeps)"
+  }
+ ],
+ "initial_state": {
+  "X": 0.0,
+  "Y": 0.0,
+  "psi": 0.0,
+  "vx": 0.0,
+  "vy": 0.0,
+  "r": 0.0,
+  "omega_fl": 0.0,
+  "omega_fr": 0.0,
+  "omega_rl": 0.0,
+  "omega_rr": 0.0,
+  "kappa_fl": 0.0,
+  "kappa_fr": 0.0,
+  "kappa_rl": 0.0,
+  "kappa_rr": 0.0,
+  "alpha_fl": 0.0,
+  "alpha_fr": 0.0,
+  "alpha_rl": 0.0,
+  "alpha_rr": 0.0,
+  "ax_filt": 0.0,
+  "ay_filt": 0.0,
+  "t_lagged": 0.0,
+  "bus_v": 604.8113325684805,
+  "soc": 1.0,
+  "pack_temp": 25.0,
+  "hub_t_fl": 0.0,
+  "hub_t_fr": 0.0,
+  "hub_t_rl": 0.0,
+  "hub_t_rr": 0.0,
+  "charge_peak_used": 0.0
+ },
+ "inputs_from": {
+  "driver": [
+   "steer",
+   "brake_torque",
+   "drs"
+  ],
+  "vcu_to_inverters": [
+   "torque_cmd",
+   "hub_cmd_fl",
+   "hub_cmd_fr",
+   "hub_cmd_rl",
+   "hub_cmd_rr"
+  ]
+ },
+ "driver_mapping": "drive(): road wheel steer = steering wheel angle / steer_ratio; brake_torque = brake pedal (0..1) x max_brake_torque; the pedal goes to the VCU, whose pedal map without TC is pedal x 230 N m (the EMRAX peak)"
+}

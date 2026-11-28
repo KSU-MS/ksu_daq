@@ -80,6 +80,7 @@
         default = pkgs.py_data_acq_pkg;
         ksu_daq = pkgs.ksu_daq.${defaultVehicle};
         ksu_daq_models_py = pkgs.callPackage ./nix/ksu-daq-models-py.nix { };
+        virtual-car = pkgs.callPackage ./nix/virtual-car.nix { ksu_daq = pkgs.ksu_daq.${defaultVehicle}; };
       }
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu-can-${vehicle}" pkg) pkgs.ksu_can
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq);

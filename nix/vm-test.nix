@@ -4,7 +4,7 @@
 # default vehicle's traffic; and the clock set from the VectorNav through chrony, with the
 # services.ksu_daq module; and the controller against the VCU's supervisor, kms-vcu's SIL VCU
 # (the firmware as a Linux program), by itself and as services.ksu_daq_control; and the
-# simulated BMS (ksu_daq_bms_sim).
+# simulated BMS (ksu_daq_bms_sim), and the plant (ksu_daq_plant) closing the loop with it.
 { testers, python3, ksu_daq, ksu_can, ksu_can_default_vehicle, py_data_acq_pkg, proto_gen_pkg, can_pkg
 , vcu-sil }:
 
@@ -94,6 +94,13 @@ testers.runNixOSTest {
         machine.succeed(
             "${python}/bin/python ${../tests/bms_sim_check.py} ${cpp}/bin/ksu_daq_bms_sim ${can}/share/car.dbc"
             + " ${cpp}/share/vehicle_params/${vehicle}.toml vcan_bms vcan_bms2 vcan_binv >&2"
+        )
+
+    with subtest("the plant closing the loop"):
+        machine.succeed("for b in vcan_pinv vcan_pdaq vcan_pacc; do ip link add $b type vcan && ip link set $b up; done")
+        machine.succeed(
+            "${python}/bin/python ${../tests/plant_check.py} ${cpp}/bin/ksu_daq_plant ${cpp}/bin/ksu_daq_bms_sim"
+            + " ${can}/share/car.dbc vcan_pinv vcan_pdaq vcan_pacc >&2"
         )
   '';
 }

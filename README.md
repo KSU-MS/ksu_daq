@@ -42,9 +42,33 @@ frames stop or go wrong, so the Pi can only ever take torque away.
 - Stopping it says so for 100 ms before going quiet, so the VCU's status shows why it took
   over.
 
+# The virtual car
+
+Everything but the hardware, on virtual CAN, driven with a gamepad and watched in Foxglove:
+
+    sudo tools/sil/setup_vcan.sh      # in kms-vcu: vcan_acc, vcan_inv, vcan_daq
+    nix run .#virtual-car             # -- --gamepad /dev/input/js1, or --vcu
+
+- `ksu_daq_plant`: the physics, kmslap's double-track model as it exports it (CasADi C in
+  `plant/`, checked against kmslap's own runs). It takes the VCU's torque command to the
+  inverter and sends what the inverter, wheel-speed sensors and VectorNav would. Its
+  Foxglove server (port 8770) shows the car on the track's cones in 3D (`/plant/car`,
+  `/plant/track`, `/tf`) and its state (`/plant/state`). Without a VCU (`kms-vcu`'s SIL needs
+  an external-car mode first), the gamepad's throttle goes through the VCU's pedal map.
+- `ksu_daq_bms_sim`: the accumulator and its BMS, every cell from kmslap's pack model with
+  some spread, following the plant's DC current; the Orion's frames and every cell voltage
+  and temperature, on the accumulator and DAQ buses.
+- The logger records the DAQ bus as on the car (Foxglove on 8765).
+
+The models and their data come from kmslap (python-data-analysis): `kmslap export-params`
+and `kmslap export-plant --out .` write `vehicle_params/`, `plant/`, `tracks/` and
+`tests/vectors/`, and the tests check this code against them. `ksu_daq_models`
+(wheel loads, the pack) is also a Python module, `.#ksu_daq_models_py`.
+
 Layout: `ksu_daq_core` (arguments, signals), `ksu_daq_comms` (SocketCAN, chrony),
 `ksu_daq_logging` (queue, MCAP recorder, Foxglove server), `ksu_daq_control` (the
-supervisor's frames), `ksu_daq_app` and `ksu_daq_control_app`, and `codegen`, which
+supervisor's frames), `ksu_daq_models` (vehicle models from kmslap), `ksu_daq_sim` (the plant,
+tracks, gamepad), the `*_app` programs, and `codegen`, which
 generates each vehicle's decoders from its DBC (`nix/vehicle-can.nix`).
 
 Tests: `nix flake check` builds every vehicle with its unit tests, among them every frame
