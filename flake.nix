@@ -2,6 +2,14 @@
 {
   description = "python data aquisition flake";
 
+  # Prebuilt logger, Python packages and car computer kernels (ksu_nixos cache-push.sh)
+  nixConfig = {
+    extra-substituters = [ "https://mathbrook.cachix.org" ];
+    extra-trusted-public-keys = [
+      "mathbrook.cachix.org-1:GH6dm1WHKRf7aFFUKHMTyXHPSiLO0QXR1kNKPKTGySI="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
