@@ -18,9 +18,13 @@
       url = "github:KSU-MS/ksu-ms-dbc/vcu-traction-pi";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # The VCU firmware as a Linux program (its SIL), for checking the controller against
+    # the VCU's supervisor in the VM test. On its own nixpkgs, the one it's tested with.
+    kms-vcu.url = "github:KSU-MS/VCU/ota-sil";
   };
 
-  outputs = { self, nixpkgs, can_pkg_flake, ... }:
+  outputs = { self, nixpkgs, can_pkg_flake, kms-vcu, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
 
@@ -84,7 +88,7 @@
       checks = forAllSystems (pkgs:
         nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          vm-test = pkgs.callPackage ./nix/vm-test.nix { };
+          vm-test = pkgs.callPackage ./nix/vm-test.nix { vcu-sil = kms-vcu.packages.x86_64-linux.sil; };
         });
 
       devShells = forAllSystems (pkgs: {

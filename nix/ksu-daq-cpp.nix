@@ -1,4 +1,4 @@
-# The C++ logger for one vehicle. The checks run the unit tests (the SocketCAN ones skip in
+# The C++ logger and controller for one vehicle. The checks run the unit tests (the SocketCAN ones skip in
 # the sandbox, which can't create vcan interfaces) and the smoke test, which writes an MCAP
 # with one channel per message of the vehicle's schema and checks it with the mcap CLI.
 { lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, mcap-cli, ksu_can, vehicle
@@ -17,6 +17,8 @@ stdenv.mkDerivation {
       ../CMakeLists.txt
       ../ksu_daq_app
       ../ksu_daq_comms
+      ../ksu_daq_control
+      ../ksu_daq_control_app
       ../ksu_daq_core
       ../ksu_daq_logging
       ../tests

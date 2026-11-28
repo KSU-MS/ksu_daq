@@ -2,8 +2,10 @@
 # in a VM with the vcan module, the SocketCAN reader tests, the C++ logger end to end
 # (live view, recording services, MCAP files), and parity with the Python logger on the
 # default vehicle's traffic; and the clock set from the VectorNav through chrony, with the
-# services.ksu_daq module.
-{ testers, python3, ksu_daq, ksu_can, ksu_can_default_vehicle, py_data_acq_pkg, proto_gen_pkg, can_pkg }:
+# services.ksu_daq module; and the controller against the VCU's supervisor, kms-vcu's SIL VCU
+# (the firmware as a Linux program), by itself and as services.ksu_daq_control.
+{ testers, python3, ksu_daq, ksu_can, ksu_can_default_vehicle, py_data_acq_pkg, proto_gen_pkg, can_pkg
+, vcu-sil }:
 
 let
   vehicle = ksu_can_default_vehicle;
@@ -23,6 +25,11 @@ testers.runNixOSTest {
       clockFromVectornav.enable = true;
       # as on the car, so the chrony socket has to be handed over
       user = "nixos";
+    };
+    services.ksu_daq_control = {
+      enable = true;
+      canInterface = "vcan_ctl";
+      ceilingNm = 150;
     };
 
     users.users.nixos.isNormalUser = true;
@@ -60,5 +67,25 @@ testers.runNixOSTest {
         machine.succeed("journalctl -u chronyd | grep -q 'System clock was stepped by'")
         machine.succeed("journalctl -u ksu_daq | grep -q 'the clock moved by'")
         machine.succeed("test $(ls /var/lib/ksu_daq/*.mcap | wc -l) -ge 2")
+
+    with subtest("the controller against the VCU's supervisor"):
+        machine.succeed("for b in vcan_acc vcan_inv vcan_daq; do ip link add $b type vcan && ip link set $b up; done")
+        machine.succeed(
+            "${python}/bin/python ${../tests/control_sil.py} ${cpp}/bin/ksu_daq_control ${vcu-sil}/bin/vcu-sil"
+            + " ${can}/share/car.dbc vcan_acc vcan_inv vcan_daq >&2"
+        )
+
+    with subtest("the controller as a service"):
+        # Running since boot, as nixos, waiting for its bus
+        machine.succeed("ip link add vcan_ctl type vcan && ip link set vcan_ctl up")
+        machine.succeed("${vcu-sil}/bin/vcu-sil --daq vcan_ctl --healthy-ts >/tmp/sil.log 2>&1 &")
+        machine.wait_until_succeeds(
+            "journalctl -u ksu_daq_control | grep -q 'the Pi is in control, ceiling 150.0 Nm'", timeout=30
+        )
+        machine.succeed("journalctl -u ksu_daq_control >&2")
+        machine.succeed("journalctl -u ksu_daq_control | grep -q 'control loop SCHED_FIFO 80'")
+        machine.succeed("test $(ps -o user= -C ksu_daq_control) = nixos")
+        # The control loop alone is real-time
+        machine.succeed("ps -L -o cls=,rtprio= -C ksu_daq_control | grep -q 'FF *80'")
   '';
 }

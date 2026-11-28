@@ -24,14 +24,34 @@ ksu-ms-dbc's `vehicles.json`, with that vehicle's DBC and schema compiled in:
 - `--chrony-sock` passes the VectorNav's time to chrony; `services.ksu_daq` (cpp-module.nix)
   sets that up with `clockFromVectornav.enable`.
 
+# The controller (`ksu_daq_control`)
+
+The Pi's side of the VCU's supervisor (kms-vcu `docs/pi-supervisor.md`): sends the VCU a
+torque ceiling, `pi_torque_command`, on the DAQ bus at 100 Hz with the rolling counter and
+CRC it checks, and logs what the VCU makes of it (`vcu_pi_status`). The VCU commands the
+lesser of the driver's request and the ceiling, and takes control back within 30 ms if the
+frames stop or go wrong, so the Pi can only ever take torque away.
+
+    ./result/bin/ksu_daq_control -c vcan_daq --ceiling 100     # beside kms-vcu's SIL VCU
+
+- A process of its own, so a stuck logger can't starve it; `--rt-priority` makes its control
+  loop (only) SCHED_FIFO. `services.ksu_daq_control` in cpp-module.nix runs it, off by default.
+- The controller is a fixed ceiling for now; the default, 240 Nm, is the VCU's own maximum,
+  so it takes nothing away. The real one plugs into the control loop in
+  `ksu_daq_control_app/main.cpp`.
+- Stopping it says so for 100 ms before going quiet, so the VCU's status shows why it took
+  over.
+
 Layout: `ksu_daq_core` (arguments, signals), `ksu_daq_comms` (SocketCAN, chrony),
-`ksu_daq_logging` (queue, MCAP recorder, Foxglove server), `ksu_daq_app`, and `codegen`,
-which generates each vehicle's decoders from its DBC (`nix/vehicle-can.nix`).
+`ksu_daq_logging` (queue, MCAP recorder, Foxglove server), `ksu_daq_control` (the
+supervisor's frames), `ksu_daq_app` and `ksu_daq_control_app`, and `codegen`, which
+generates each vehicle's decoders from its DBC (`nix/vehicle-can.nix`).
 
 Tests: `nix flake check` builds every vehicle with its unit tests, among them every frame
 of the generated test vectors against what the Python logger makes of it, and runs
 `checks.x86_64-linux.vm-test`: the SocketCAN reader, `tests/e2e_cpp.py`, parity with the
-Python logger (`tests/parity.py`) and the VectorNav clock, in a VM with vcan interfaces.
+Python logger (`tests/parity.py`), the VectorNav clock and the controller against kms-vcu's
+SIL VCU (`tests/control_sil.py`, and as a service), in a VM with vcan interfaces.
 
 # dev usage: 
 

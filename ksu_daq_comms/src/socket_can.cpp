@@ -197,3 +197,66 @@ bool SocketCanReader::read_batch(int fd) {
 }
 
 }  // namespace ksu_daq::comms
+
+namespace ksu_daq::comms {
+
+SocketCanSender::SocketCanSender(std::string interface) : interface_(std::move(interface)) {}
+
+SocketCanSender::~SocketCanSender() {
+  if (fd_ >= 0) {
+    close(fd_);
+  }
+}
+
+bool SocketCanSender::open_socket() {
+  const unsigned int index = if_nametoindex(interface_.c_str());
+  if (index == 0) {
+    return false;
+  }
+  fd_ = socket(PF_CAN, SOCK_RAW | SOCK_NONBLOCK | SOCK_CLOEXEC, CAN_RAW);
+  if (fd_ < 0) {
+    return false;
+  }
+  // Transmit only: no filters, so nothing queues up to be read
+  setsockopt(fd_, SOL_CAN_RAW, CAN_RAW_FILTER, nullptr, 0);
+
+  sockaddr_can addr{};
+  addr.can_family = AF_CAN;
+  addr.can_ifindex = static_cast<int>(index);
+  if (bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
+    const int err = errno;
+    close(fd_);
+    fd_ = -1;
+    errno = err;
+    return false;
+  }
+  return true;
+}
+
+bool SocketCanSender::send(uint32_t id, bool extended, const uint8_t* data, uint8_t len) {
+  if (fd_ < 0 && !open_socket()) {
+    last_error_.store(errno != 0 ? errno : ENODEV, std::memory_order_relaxed);
+    failed_.fetch_add(1, std::memory_order_relaxed);
+    return false;
+  }
+
+  can_frame frame{};
+  frame.can_id = extended ? ((id & CAN_EFF_MASK) | CAN_EFF_FLAG) : (id & CAN_SFF_MASK);
+  frame.len = std::min<uint8_t>(len, 8);
+  std::copy_n(data, frame.len, frame.data);
+  if (::send(fd_, &frame, sizeof(frame), MSG_DONTWAIT) != static_cast<ssize_t>(sizeof(frame))) {
+    const int err = errno;
+    last_error_.store(err, std::memory_order_relaxed);
+    failed_.fetch_add(1, std::memory_order_relaxed);
+    if (needs_reopen(err)) {
+      close(fd_);
+      fd_ = -1;
+    }
+    return false;
+  }
+  last_error_.store(0, std::memory_order_relaxed);
+  sent_.fetch_add(1, std::memory_order_relaxed);
+  return true;
+}
+
+}  // namespace ksu_daq::comms

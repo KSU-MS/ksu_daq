@@ -59,3 +59,37 @@ class SocketCanReader {
 };
 
 }  // namespace ksu_daq::comms
+
+namespace ksu_daq::comms {
+
+// Sends frames on one SocketCAN interface without ever blocking, so a real-time loop can
+// call it: a frame that can't go now (interface missing or down, transmit queue full) is
+// dropped and counted, and the interface is looked for again on the next send after a
+// failure. Receives nothing.
+class SocketCanSender {
+ public:
+  explicit SocketCanSender(std::string interface);
+  ~SocketCanSender();
+
+  SocketCanSender(const SocketCanSender&) = delete;
+  SocketCanSender& operator=(const SocketCanSender&) = delete;
+
+  bool send(uint32_t id, bool extended, const uint8_t* data, uint8_t len);
+
+  const std::string& interface() const { return interface_; }
+  uint64_t sent() const { return sent_.load(std::memory_order_relaxed); }
+  uint64_t failed() const { return failed_.load(std::memory_order_relaxed); }
+  // errno of the last failure, 0 once a send works again
+  int last_error() const { return last_error_.load(std::memory_order_relaxed); }
+
+ private:
+  bool open_socket();
+
+  std::string interface_;
+  int fd_ = -1;
+  std::atomic<uint64_t> sent_{0};
+  std::atomic<uint64_t> failed_{0};
+  std::atomic<int> last_error_{0};
+};
+
+}  // namespace ksu_daq::comms

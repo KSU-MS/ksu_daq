@@ -36,6 +36,10 @@ add_library(ksu_daq_logging STATIC ksu_daq_logging/src/logger.cpp ksu_daq_loggin
 target_include_directories(ksu_daq_logging PUBLIC ksu_daq_logging/include)
 target_link_libraries(ksu_daq_logging PUBLIC foxglove_cpp protobuf::libprotobuf spdlog::spdlog)
 
+add_library(ksu_daq_control STATIC ksu_daq_control/src/pi_command.cpp)
+target_include_directories(ksu_daq_control PUBLIC ksu_daq_control/include)
+target_link_libraries(ksu_daq_control PRIVATE ksu_can)
+
 set(KSU_VEHICLE "unknown" CACHE STRING "Vehicle this build is for (ksu-ms-dbc vehicles.json)")
 set(KSU_DAQ_REV "unknown" CACHE STRING "ksu_daq revision, recorded in each MCAP file")
 set(KSU_DBC_REV "unknown" CACHE STRING "ksu-ms-dbc revision, recorded in each MCAP file")
@@ -45,6 +49,11 @@ target_link_libraries(ksu_daq PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_logging
 target_compile_definitions(ksu_daq PRIVATE KSU_VEHICLE="${KSU_VEHICLE}" KSU_DAQ_REV="${KSU_DAQ_REV}"
   KSU_DBC_REV="${KSU_DBC_REV}")
 install(TARGETS ksu_daq)
+
+add_executable(ksu_daq_control_app ksu_daq_control_app/main.cpp)
+set_target_properties(ksu_daq_control_app PROPERTIES OUTPUT_NAME ksu_daq_control)
+target_link_libraries(ksu_daq_control_app PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_control)
+install(TARGETS ksu_daq_control_app)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -58,6 +67,10 @@ if(BUILD_TESTING)
   add_executable(decode_test tests/decode_test.cpp)
   target_link_libraries(decode_test PRIVATE ksu_can GTest::gtest)
   add_test(NAME decode_test COMMAND decode_test ${KSU_CAN_DIR}/share/decode_vectors.txt)
+
+  add_executable(pi_command_test tests/pi_command_test.cpp)
+  target_link_libraries(pi_command_test PRIVATE ksu_daq_control GTest::gtest_main)
+  gtest_discover_tests(pi_command_test)
 
   add_executable(socket_can_test tests/socket_can_test.cpp)
   target_link_libraries(socket_can_test PRIVATE ksu_daq_comms GTest::gtest_main)
