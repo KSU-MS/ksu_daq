@@ -61,7 +61,9 @@ Everything but the hardware, on virtual CAN, driven with a gamepad and watched i
 - `--autodrive`: kmslap's driver (its PathFollower with the LQR, ported) laps a lap plan
   kmslap exports (`plans/`, from `kmslap export-plan`): ac18 in 59.6 s without a cone, as
   kmslap's own run (the plan is 57.6 s). The racing line shows in the 3D view; lap times and
-  cones go to the log and `/plant/state`.
+  cones go to the log and `/plant/state`. Measured as kmslap does (standing start, the flying
+  second lap), it matches kmslap exactly: ac18 59.10 s (59.11), Michigan 2026 59.85 s with
+  `--track .../michigan2026.json --lateral pid` (kmslap's LQR slides there).
 - The logger records the DAQ bus as on the car (Foxglove on 8765).
 
 The models and their data come from kmslap (python-data-analysis): `kmslap export-params`

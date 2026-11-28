@@ -48,10 +48,14 @@ std::optional<Plan> Plan::load(const std::string& json_path, std::string& error)
     p.length = j.at("plan").at("line_length_m").get<double>();
     p.lap_time = j.at("plan").value("lap_time_s", 0.0);
     const auto& g = j.at("follower").at("gains");
-    if (g.value("lateral", "lqr") != "lqr") {
-      error = json_path + ": only the LQR follower is ported";
+    p.lateral = g.value("lateral", "lqr");
+    if (p.lateral != "lqr" && p.lateral != "pid") {
+      error = json_path + ": lateral " + p.lateral + ", not lqr or pid";
       return std::nullopt;
     }
+    p.k_lateral = g.at("k_lateral").get<double>();
+    p.k_heading = g.at("k_heading").get<double>();
+    p.k_yaw = g.at("k_yaw").get<double>();
     p.k_lateral_i = g.at("k_lateral_i").get<double>();
     p.speed_preview = g.at("speed_preview").get<double>();
     p.speed_kp = g.at("speed_kp").get<double>();
@@ -188,23 +192,29 @@ DriverCommand PlanFollower::operator()(double t, const DriverObs& o) {
   const double delta_ff = kin + (p.steer_ff[j] - kin) * slip;
   const double yaw_ref = p.yaw_ff[i] * ratio;
 
-  // LQR on the path errors, its gains for this speed and how near the tires are to their peak
-  const double beta_now = std::atan2(o.vy, std::max(o.vx, 0.5));
-  const double e_lat_rate = std::hypot(o.vx, o.vy) * std::sin(o.psi + beta_now - p.heading[i]);
-  const double frac = std::min(std::abs(o.ay) / interp(o.vx, p.ay_peak_speeds, p.ay_peak), p.lqr_fracs.back());
-  double k[4];
-  for (int c = 0; c < 4; ++c) {
-    std::vector<double> at_speed(p.lqr_fracs.size());
-    for (size_t f = 0; f < p.lqr_fracs.size(); ++f) {
-      std::vector<double> column(p.lqr_speeds.size());
-      for (size_t v = 0; v < p.lqr_speeds.size(); ++v) {
-        column[v] = p.lqr[v][f][size_t(c)];
+  // The lateral feedback: LQR on the path errors (its gains for this speed and how near the
+  // tires are to their peak), or the PID's fixed gains
+  double fb = 0;
+  if (p.lateral == "pid") {
+    fb = p.k_lateral * e_lat_ + p.k_heading * e_head + p.k_yaw * (o.r - yaw_ref) + lat_integral_;
+  } else {
+    const double beta_now = std::atan2(o.vy, std::max(o.vx, 0.5));
+    const double e_lat_rate = std::hypot(o.vx, o.vy) * std::sin(o.psi + beta_now - p.heading[i]);
+    const double frac = std::min(std::abs(o.ay) / interp(o.vx, p.ay_peak_speeds, p.ay_peak), p.lqr_fracs.back());
+    double k[4];
+    for (int c = 0; c < 4; ++c) {
+      std::vector<double> at_speed(p.lqr_fracs.size());
+      for (size_t f = 0; f < p.lqr_fracs.size(); ++f) {
+        std::vector<double> column(p.lqr_speeds.size());
+        for (size_t v = 0; v < p.lqr_speeds.size(); ++v) {
+          column[v] = p.lqr[v][f][size_t(c)];
+        }
+        at_speed[f] = interp(o.vx, p.lqr_speeds, column);
       }
-      at_speed[f] = interp(o.vx, p.lqr_speeds, column);
+      k[c] = interp(frac, p.lqr_fracs, at_speed);
     }
-    k[c] = interp(frac, p.lqr_fracs, at_speed);
+    fb = k[0] * e_lat_ + k[1] * e_lat_rate + k[2] * e_head + k[3] * (o.r - yaw_ref) + lat_integral_;
   }
-  const double fb = k[0] * e_lat_ + k[1] * e_lat_rate + k[2] * e_head + k[3] * (o.r - yaw_ref) + lat_integral_;
   double sw = (delta_ff - fb) * car_.steer_ratio;
   if (std::abs(sw) < p.max_steering_wheel) {  // anti-windup
     lat_integral_ += p.k_lateral_i * e_lat_ * dt;

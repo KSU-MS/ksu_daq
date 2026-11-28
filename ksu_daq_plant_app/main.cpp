@@ -73,6 +73,7 @@ struct Options {
   bool torque_from_gamepad = false;
   bool autodrive = false;
   std::string plan;  // default plans/<track>_<vehicle>.json
+  std::string lateral;  // override the plan's: lqr or pid
   std::string gamepad;
   int steer_axis = 0, throttle_axis = 5, brake_axis = 2, reset_button = 1;
   std::string host = "0.0.0.0";
@@ -88,6 +89,7 @@ void usage(const char* program, std::ostream& out) {
       << "      --torque-from-gamepad its throttle through the VCU's pedal map, without a VCU\n"
       << "      --autodrive           lap the track on its own: kmslap's driver on its lap plan\n"
       << "      --plan FILE           the lap plan (default plans/<track>_" KSU_VEHICLE ".json)\n"
+      << "      --lateral MODE        the driver's steering feedback: lqr or pid (default the plan's)\n"
       << "      --steer-axis N        (default 0)   --throttle-axis N (default 5)\n"
       << "      --brake-axis N        (default 2)   --reset-button N  (default 1: back to the start)\n"
       << "      --plant FILE          the plant layout (default the " KSU_VEHICLE " build's)\n"
@@ -105,7 +107,7 @@ bool parse(const char* text, T& out) {
   return err == std::errc() && end == view.data() + view.size();
 }
 
-enum Long { Inv = 1000, Daq, Pad, TorquePad, Autodrive, PlanOpt, SteerAxis, ThrottleAxis, BrakeAxis, ResetButton, Plant, Params, TrackOpt,
+enum Long { Inv = 1000, Daq, Pad, TorquePad, Autodrive, PlanOpt, Lateral, SteerAxis, ThrottleAxis, BrakeAxis, ResetButton, Plant, Params, TrackOpt,
             Host };
 
 std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
@@ -116,6 +118,7 @@ std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
     {"torque-from-gamepad", no_argument, nullptr, TorquePad},
     {"autodrive", no_argument, nullptr, Autodrive},
     {"plan", required_argument, nullptr, PlanOpt},
+    {"lateral", required_argument, nullptr, Lateral},
     {"steer-axis", required_argument, nullptr, SteerAxis},
     {"throttle-axis", required_argument, nullptr, ThrottleAxis},
     {"brake-axis", required_argument, nullptr, BrakeAxis},
@@ -139,6 +142,10 @@ std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
       case TorquePad: o.torque_from_gamepad = true; break;
       case Autodrive: o.autodrive = true; break;
       case PlanOpt: o.plan = optarg; break;
+      case Lateral:
+        o.lateral = optarg;
+        ok = o.lateral == "lqr" || o.lateral == "pid";
+        break;
       case SteerAxis: ok = parse(optarg, o.steer_axis); break;
       case ThrottleAxis: ok = parse(optarg, o.throttle_axis); break;
       case BrakeAxis: ok = parse(optarg, o.brake_axis); break;
@@ -425,7 +432,10 @@ int main(int argc, char** argv) {
       spdlog::critical("{}", error);
       return 1;
     }
-    spdlog::info("autodrive: {} (plan {:.2f} s)", plan_path, plan->lap_time);
+    if (!o.lateral.empty()) {
+      plan->lateral = o.lateral;
+    }
+    spdlog::info("autodrive: {} (plan {:.2f} s, {} steering)", plan_path, plan->lap_time, plan->lateral);
   }
 
   // The car at the start of the track, along it; with a plan, rolling at its first point and

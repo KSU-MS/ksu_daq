@@ -20,7 +20,10 @@ struct Plan {
   std::vector<double> s, x, y, heading, k, v, a_target, steer_ff, beta_ff, yaw_ff;
   double length = 0;  // of the closed loop
   double lap_time = 0;
-  // follower gains (the plan's follower.gains)
+  // follower gains (the plan's follower.gains). lateral: "lqr" (the speed-scheduled LQR below)
+  // or "pid" (k_lateral, k_heading, k_yaw), each with the plan's feedforward and the integral
+  std::string lateral = "lqr";
+  double k_lateral = 0.08, k_heading = 1.0, k_yaw = 0.06;
   double k_lateral_i = 0.05, speed_preview = 0.3, speed_kp = 2, speed_ki = 1, accel_max = 6, brake_max = 16;
   double peak_torque = 230, max_steering_wheel = 2.0943951023931953, slide_lo = 0.12217304763960307,
          slide_hi = 0.20943951023931956;
