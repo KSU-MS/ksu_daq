@@ -85,8 +85,20 @@ try:
              lambda s: s["vcu_pi_mode"] == "local" and s["vcu_pi_reason"] == "silent", 1)
     print(f"fell back {1000 * (time.monotonic() - killed):.0f} ms after the kill")
 
+    # A restarted controller's counter starts afresh after the silence: not a rejection, but
+    # it has to settle again before the VCU hands control back
+    rejected = status()["vcu_pi_rejected_frames"]
+    restarted = time.monotonic()
     pi = start_control("--ceiling", "100")
     wait_for("the Pi in control again", lambda s: s["vcu_pi_mode"] == "pi", 3)
+    if status()["vcu_pi_rejected_frames"] != rejected:
+        sys.exit(f"FAIL: the restart counted as rejected frames: {rejected} -> {status()['vcu_pi_rejected_frames']}")
+    with lock:
+        seen = [reason for at, mode, reason in history if at > restarted]
+    settled = seen.index("ok")
+    if "settling" not in seen[:settled]:
+        sys.exit(f"FAIL: control came back without settling: {seen[:settled + 1]}")
+    print(f"ok: restarted: no rejections, settled ({seen[:settled].count('settling')} frames) before control")
     stopped = time.monotonic()
     pi.terminate()
     if pi.wait(timeout=5) != 0:

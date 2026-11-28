@@ -45,11 +45,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1795889570,
-        "narHash": "sha256-cPO1NgcFKjlMyCmcHat12lu26VOwvsZDqYU/Yi/SySI=",
+        "lastModified": 1795890181,
+        "narHash": "sha256-vkDNQ20qHtKSufHlPOl0Fc7abu7+pjEm99Q80xgRRso=",
         "owner": "KSU-MS",
         "repo": "VCU",
-        "rev": "77ec89c5238f1f6701eb0a41c2afb86cdf1aa4c7",
+        "rev": "137fcdf26db238b3a97f290def0a8b002b887a5a",
         "type": "github"
       },
       "original": {
