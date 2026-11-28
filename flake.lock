@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795889250,
-        "narHash": "sha256-Pw3C+FlaI32XopB9nrmTS6l9WdRV59RW+1+1rfb8Cdg=",
+        "lastModified": 1795891866,
+        "narHash": "sha256-vCGiaQRBjRX7TNWYKU5cKwgYKs7ioT3JHN7WyFh+Rvg=",
         "owner": "KSU-MS",
         "repo": "ksu-ms-dbc",
-        "rev": "6060f4e4637169c9f3556ce02cbbb26f9ff74a95",
+        "rev": "277d164877bd028146d892f317744e0be04f66f4",
         "type": "github"
       },
       "original": {

@@ -55,6 +55,12 @@ set_target_properties(ksu_daq_control_app PROPERTIES OUTPUT_NAME ksu_daq_control
 target_link_libraries(ksu_daq_control_app PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_control)
 install(TARGETS ksu_daq_control_app)
 
+add_executable(ksu_daq_bms_sim ksu_daq_bms_sim_app/main.cpp)
+target_link_libraries(ksu_daq_bms_sim PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_models ksu_can)
+target_compile_definitions(ksu_daq_bms_sim PRIVATE KSU_VEHICLE="${KSU_VEHICLE}"
+  KSU_DAQ_PARAMS_DIR="${CMAKE_INSTALL_PREFIX}/share/vehicle_params")
+install(TARGETS ksu_daq_bms_sim)
+
 include(CTest)
 
 add_subdirectory(ksu_daq_models)

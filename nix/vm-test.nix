@@ -3,7 +3,8 @@
 # (live view, recording services, MCAP files), and parity with the Python logger on the
 # default vehicle's traffic; and the clock set from the VectorNav through chrony, with the
 # services.ksu_daq module; and the controller against the VCU's supervisor, kms-vcu's SIL VCU
-# (the firmware as a Linux program), by itself and as services.ksu_daq_control.
+# (the firmware as a Linux program), by itself and as services.ksu_daq_control; and the
+# simulated BMS (ksu_daq_bms_sim).
 { testers, python3, ksu_daq, ksu_can, ksu_can_default_vehicle, py_data_acq_pkg, proto_gen_pkg, can_pkg
 , vcu-sil }:
 
@@ -87,5 +88,12 @@ testers.runNixOSTest {
         machine.succeed("test $(ps -o user= -C ksu_daq_control) = nixos")
         # The control loop alone is real-time
         machine.succeed("ps -L -o cls=,rtprio= -C ksu_daq_control | grep -q 'FF *80'")
+
+    with subtest("the BMS node"):
+        machine.succeed("for b in vcan_bms vcan_bms2 vcan_binv; do ip link add $b type vcan && ip link set $b up; done")
+        machine.succeed(
+            "${python}/bin/python ${../tests/bms_sim_check.py} ${cpp}/bin/ksu_daq_bms_sim ${can}/share/car.dbc"
+            + " ${cpp}/share/vehicle_params/${vehicle}.toml vcan_bms vcan_bms2 vcan_binv >&2"
+        )
   '';
 }

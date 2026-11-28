@@ -16,6 +16,7 @@ stdenv.mkDerivation {
     fileset = lib.fileset.unions [
       ../CMakeLists.txt
       ../ksu_daq_app
+      ../ksu_daq_bms_sim_app
       ../ksu_daq_comms
       ../ksu_daq_control
       ../ksu_daq_control_app
