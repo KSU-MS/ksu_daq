@@ -21,6 +21,8 @@ void usage(const char* program, std::ostream& out) {
       << "      --host ADDR            Foxglove server address (default 0.0.0.0)\n"
       << "  -p, --port PORT            Foxglove server port (default 8765)\n"
       << "  -s, --stats-interval SEC   seconds between log lines with counts (default 60, 0 = off)\n"
+      << "      --chrony-sock PATH     send the VectorNav's time (vectornav_time frames) to chrony\n"
+      << "      --vectornav-epoch E    what vectornav_time counts from: unix (default) or gps\n"
       << "  -h, --help                 show this help\n";
 }
 
@@ -36,7 +38,7 @@ bool parse_number(const char* text, T max, T& out) {
   return true;
 }
 
-enum Long { NoRecord = 1000, RotateMib, Host };
+enum Long { NoRecord = 1000, RotateMib, Host, ChronySock, VectornavEpoch };
 
 }  // namespace
 
@@ -49,6 +51,8 @@ std::optional<Args> parse_args(int argc, char** argv, int& exit_code) {
     {"host", required_argument, nullptr, Host},
     {"port", required_argument, nullptr, 'p'},
     {"stats-interval", required_argument, nullptr, 's'},
+    {"chrony-sock", required_argument, nullptr, ChronySock},
+    {"vectornav-epoch", required_argument, nullptr, VectornavEpoch},
     {"help", no_argument, nullptr, 'h'},
     {nullptr, 0, nullptr, 0},
   };
@@ -81,6 +85,15 @@ std::optional<Args> parse_args(int argc, char** argv, int& exit_code) {
         args.rotate_bytes = mib << 20;
         break;
       }
+      case ChronySock:
+        args.chrony_sock = optarg;
+        break;
+      case VectornavEpoch:
+        if (std::string_view(optarg) != "unix" && std::string_view(optarg) != "gps") {
+          return fail("--vectornav-epoch takes unix or gps");
+        }
+        args.vectornav_gps_epoch = std::string_view(optarg) == "gps";
+        break;
       case Host:
         args.host = optarg;
         break;

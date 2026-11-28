@@ -1,5 +1,6 @@
 // ksu_daq: the car computer's logger. Reads the CAN interfaces, decodes every frame into the
 // vehicle's protobuf messages, and logs them to an MCAP recording and the live Foxglove view.
+#include "ksu_daq/comms/chrony_sock.hpp"
 #include "ksu_daq/comms/socket_can.hpp"
 #include "ksu_daq/core/args.hpp"
 #include "ksu_daq/core/signals.hpp"
@@ -14,6 +15,7 @@
 #include <csignal>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -30,6 +32,7 @@
 namespace {
 
 using ksu_daq::comms::CanFrame;
+using ksu_daq::comms::ChronySock;
 using ksu_daq::comms::SocketCanReader;
 
 // One per CAN interface: its reader thread decodes with its own Decoder and hands each
@@ -39,7 +42,23 @@ struct Bus {
   std::unordered_set<uint32_t> unknown_ids;  // reader thread only
   std::atomic<uint64_t> unknown{0};
   std::unique_ptr<SocketCanReader> reader;
+  std::unique_ptr<ChronySock> chrony;  // set when the VectorNav's time goes to chrony
+  bool implausible_time_logged = false;
 };
+
+// vectornav_time's count as UTC ns since the Unix epoch; nothing if it isn't a date this
+// logger can be running at (no fix yet, or the wrong epoch)
+std::optional<uint64_t> vectornav_utc_ns(uint64_t count, bool gps_epoch) {
+  // The GPS epoch, 1980-01-06, is 315964800 s after the Unix one; GPS time is ahead of UTC
+  // by the leap seconds since, 18 since 2017
+  constexpr uint64_t kGpsEpochNs = 315'964'800'000'000'000ull, kLeapNs = 18'000'000'000ull;
+  constexpr uint64_t k2025Ns = 1'735'689'600'000'000'000ull, k2100Ns = 4'102'444'800'000'000'000ull;
+  const uint64_t utc = gps_epoch ? count + kGpsEpochNs - kLeapNs : count;
+  if (utc < k2025Ns || utc >= k2100Ns) {
+    return std::nullopt;
+  }
+  return utc;
+}
 
 }  // namespace
 
@@ -61,23 +80,52 @@ int main(int argc, char** argv) {
   spdlog::info("ksu_daq {} for vehicle {} (ksu-ms-dbc {}), {} CAN messages", KSU_DAQ_REV, KSU_VEHICLE, KSU_DBC_REV,
                ksu_can::messages().size());
 
+  // The VectorNav's time, if the vehicle's DBC has it and chrony should get it
+  const auto* vn_time = schema->FindMessageTypeByName("vectornav_time");
+  const auto* vn_time_field = vn_time != nullptr ? vn_time->FindFieldByName("unix_time_ns") : nullptr;
+  if (!args->chrony_sock.empty()) {
+    if (vn_time_field == nullptr || vn_time_field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_UINT64) {
+      spdlog::error("--chrony-sock: this vehicle's DBC has no vectornav_time.unix_time_ns (uint64)");
+      return 2;
+    }
+    spdlog::info("sending the VectorNav's time to chrony at {} ({} epoch)", args->chrony_sock,
+                 args->vectornav_gps_epoch ? "GPS" : "Unix");
+  }
+  const bool gps_epoch = args->vectornav_gps_epoch;
+
   std::vector<std::unique_ptr<Bus>> buses;
   std::unique_ptr<ksu_daq::logging::Logger> logger;
   for (const auto& name : args->can_interfaces) {
     auto& bus = *buses.emplace_back(std::make_unique<Bus>());
-    bus.reader = std::make_unique<SocketCanReader>(name, [&bus, &logger, name](const CanFrame& frame) {
-      auto* message = bus.decoder.decode(frame.id, frame.extended, frame.data.data(), frame.len);
-      if (message == nullptr) {
-        bus.unknown.fetch_add(1, std::memory_order_relaxed);
-        const uint32_t key = frame.extended ? (frame.id | 0x80000000u) : frame.id;
-        if (bus.unknown_ids.insert(key).second) {
-          spdlog::warn("{}: frames with ID 0x{:x}{} aren't in the DBC (or don't decode); counting them", name,
-                       frame.id, frame.extended ? " (extended)" : "");
+    if (!args->chrony_sock.empty()) {
+      bus.chrony = std::make_unique<ChronySock>(args->chrony_sock);
+    }
+    bus.reader = std::make_unique<SocketCanReader>(
+      name, [&bus, &logger, name, vn_time, vn_time_field, gps_epoch](const CanFrame& frame) {
+        auto* message = bus.decoder.decode(frame.id, frame.extended, frame.data.data(), frame.len);
+        if (message == nullptr) {
+          bus.unknown.fetch_add(1, std::memory_order_relaxed);
+          const uint32_t key = frame.extended ? (frame.id | 0x80000000u) : frame.id;
+          if (bus.unknown_ids.insert(key).second) {
+            spdlog::warn("{}: frames with ID 0x{:x}{} aren't in the DBC (or don't decode); counting them", name,
+                         frame.id, frame.extended ? " (extended)" : "");
+          }
+          return;
         }
-        return;
-      }
-      logger->log(*message, frame.rx_time_ns);
-    });
+        logger->log(*message, frame.rx_time_ns);
+
+        if (bus.chrony && message->GetDescriptor() == vn_time) {
+          const uint64_t count = message->GetReflection()->GetUInt64(*message, vn_time_field);
+          if (const auto utc = vectornav_utc_ns(count, gps_epoch)) {
+            bus.chrony->send(frame.rx_time_ns, *utc);
+          } else if (!bus.implausible_time_logged) {
+            spdlog::warn("{}: vectornav_time {} isn't a plausible date (no GPS fix yet, or the wrong "
+                         "--vectornav-epoch); not setting the clock from it",
+                         name, count);
+            bus.implausible_time_logged = true;
+          }
+        }
+      });
   }
 
   ksu_daq::logging::LoggerOptions options;

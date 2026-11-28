@@ -5,6 +5,7 @@
 
 let
   cfg = config.services.ksu_daq;
+  chronySock = "/run/ksu_daq/chrony.sock";
 in
 {
   options.services.ksu_daq = {
@@ -61,31 +62,82 @@ in
       type = lib.types.str;
       default = "root";
     };
-  };
 
-  config = lib.mkIf cfg.enable {
-    systemd.tmpfiles.rules = [ "d ${cfg.recordingsDir} 0755 ${cfg.user} users -" ];
+    clockFromVectornav = {
+      enable = lib.mkEnableOption ''
+        setting the system clock from the VectorNav's GPS time: the logger passes its
+        vectornav_time frames to chrony, which steps the clock when it is off by more than a
+        second (the first fix after a cold boot; the logger starts a new file then) and slews
+        it otherwise
+      '';
 
-    systemd.services.ksu_daq = {
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
-      serviceConfig = {
-        ExecStart = lib.escapeShellArgs ([
-          (lib.getExe cfg.package)
-          "--recordings" cfg.recordingsDir
-          "--rotate-mib" (toString cfg.rotateMiB)
-          "--host" cfg.host
-          "--port" (toString cfg.port)
-        ]
-        ++ lib.concatMap (i: [ "--can-interface" i ]) cfg.canInterfaces
-        ++ lib.optional (!cfg.recordOnStart) "--no-record");
-        # Either closes the recording cleanly; SIGINT matches the Python logger
-        KillSignal = "SIGINT";
-        TimeoutStopSec = 15;
-        User = cfg.user;
-        Restart = "on-failure";
-        RestartSec = 2;
+      epoch = lib.mkOption {
+        type = lib.types.enum [ "unix" "gps" ];
+        default = "unix";
+        description = ''
+          What vectornav_time's unix_time_ns counts from. Its DBC comment says 1980, the GPS
+          epoch, despite the name: check on the bench (the logger warns, and ignores the time,
+          while it isn't a plausible date).
+        '';
       };
     };
   };
+
+  config = lib.mkIf cfg.enable (lib.mkMerge [
+    {
+      systemd.tmpfiles.rules = [ "d ${cfg.recordingsDir} 0755 ${cfg.user} users -" ];
+
+      systemd.services.ksu_daq = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "network.target" ];
+        serviceConfig = {
+          ExecStart = lib.escapeShellArgs ([
+            (lib.getExe cfg.package)
+            "--recordings" cfg.recordingsDir
+            "--rotate-mib" (toString cfg.rotateMiB)
+            "--host" cfg.host
+            "--port" (toString cfg.port)
+          ]
+          ++ lib.concatMap (i: [ "--can-interface" i ]) cfg.canInterfaces
+          ++ lib.optional (!cfg.recordOnStart) "--no-record"
+          ++ lib.optionals cfg.clockFromVectornav.enable [
+            "--chrony-sock" chronySock
+            "--vectornav-epoch" cfg.clockFromVectornav.epoch
+          ]);
+          # Either closes the recording cleanly; SIGINT matches the Python logger
+          KillSignal = "SIGINT";
+          TimeoutStopSec = 15;
+          User = cfg.user;
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+      };
+    }
+
+    (lib.mkIf cfg.clockFromVectornav.enable {
+      services.timesyncd.enable = false;
+      services.chrony = {
+        enable = true;
+        extraConfig = ''
+          refclock SOCK ${chronySock} refid GPS poll 2 delay 0.01
+          makestep 1 -1
+        '';
+      };
+      # chronyd makes the socket root's, writable by nobody else; the logger may run as
+      # another user, so hand it to that user once it's there
+      systemd.tmpfiles.rules = [ "d ${dirOf chronySock} 0750 root root -" ];
+      systemd.services.chronyd.serviceConfig.ExecStartPost = [
+        "+${pkgs.writeShellScript "ksu-daq-chrony-sock" ''
+          for _ in $(seq 100); do
+            if [ -S ${chronySock} ]; then
+              chown ${cfg.user} ${chronySock} ${dirOf chronySock}
+              exit 0
+            fi
+            sleep 0.1
+          done
+          echo "chronyd didn't create ${chronySock}" >&2
+        ''}"
+      ];
+    })
+  ]);
 }
