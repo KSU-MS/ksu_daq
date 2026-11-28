@@ -6,6 +6,33 @@
    
 6. Look at data
 
+# The C++ logger (`ksu_daq`)
+
+Replacing the Python one; see the design doc for why and how. One build per vehicle in
+ksu-ms-dbc's `vehicles.json`, with that vehicle's DBC and schema compiled in:
+
+    nix build .#ksu_daq-4wd_dti        # .#ksu_daq is the default vehicle
+    ./result/bin/ksu_daq -c can0 -r ./recordings
+
+- Topics, schemas and file names are the Python logger's, so layouts and scripts carry over.
+- Live view on port 8765. It speaks the Foxglove SDK's protocol (`foxglove.sdk.v1`): use a
+  current Foxglove app. The archived Foxglove Studio can't connect.
+- Recording is on from start. Foxglove's Service Call panel can call
+  `/ksu_daq/stop_recording`, `/ksu_daq/start_recording` and `/ksu_daq/rotate`; the
+  `/ksu_daq/status` topic shows the state and counters. A new file starts past 1 GiB
+  (`--rotate-mib`) and when the clock is set.
+- `--chrony-sock` passes the VectorNav's time to chrony; `services.ksu_daq` (cpp-module.nix)
+  sets that up with `clockFromVectornav.enable`.
+
+Layout: `ksu_daq_core` (arguments, signals), `ksu_daq_comms` (SocketCAN, chrony),
+`ksu_daq_logging` (queue, MCAP recorder, Foxglove server), `ksu_daq_app`, and `codegen`,
+which generates each vehicle's decoders from its DBC (`nix/vehicle-can.nix`).
+
+Tests: `nix flake check` builds every vehicle with its unit tests, among them every frame
+of the generated test vectors against what the Python logger makes of it, and runs
+`checks.x86_64-linux.vm-test`: the SocketCAN reader, `tests/e2e_cpp.py`, parity with the
+Python logger (`tests/parity.py`) and the VectorNav clock, in a VM with vcan interfaces.
+
 # dev usage: 
 
 to get into a dev environment locally (on linux):
