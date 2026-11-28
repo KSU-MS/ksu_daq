@@ -47,7 +47,7 @@ frames stop or go wrong, so the Pi can only ever take torque away.
 Everything but the hardware, on virtual CAN, driven with a gamepad and watched in Foxglove:
 
     sudo tools/sil/setup_vcan.sh      # in kms-vcu: vcan_acc, vcan_inv, vcan_daq
-    nix run .#virtual-car             # -- --gamepad /dev/input/js1, or --vcu
+    nix run .#virtual-car             # -- --gamepad /dev/input/js1, --vcu, or --autodrive
 
 - `ksu_daq_plant`: the physics, kmslap's double-track model as it exports it (CasADi C in
   `plant/`, checked against kmslap's own runs). It takes the VCU's torque command to the
@@ -58,6 +58,10 @@ Everything but the hardware, on virtual CAN, driven with a gamepad and watched i
 - `ksu_daq_bms_sim`: the accumulator and its BMS, every cell from kmslap's pack model with
   some spread, following the plant's DC current; the Orion's frames and every cell voltage
   and temperature, on the accumulator and DAQ buses.
+- `--autodrive`: kmslap's driver (its PathFollower with the LQR, ported) laps a lap plan
+  kmslap exports (`plans/`, from `kmslap export-plan`): ac18 in 59.6 s without a cone, as
+  kmslap's own run (the plan is 57.6 s). The racing line shows in the 3D view; lap times and
+  cones go to the log and `/plant/state`.
 - The logger records the DAQ bus as on the car (Foxglove on 8765).
 
 The models and their data come from kmslap (python-data-analysis): `kmslap export-params`

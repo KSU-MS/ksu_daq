@@ -73,9 +73,10 @@ target_include_directories(ksu_daq_plant_model PUBLIC plant)
 # -O2 as kmslap compiles its reference (after the build type's flags, so it wins)
 target_compile_options(ksu_daq_plant_model PRIVATE -O2 -ffp-contract=off -fno-fast-math -w)
 
-add_library(ksu_daq_sim STATIC ksu_daq_sim/src/plant_model.cpp ksu_daq_sim/src/track.cpp ksu_daq_sim/src/gamepad.cpp)
+add_library(ksu_daq_sim STATIC ksu_daq_sim/src/plant_model.cpp ksu_daq_sim/src/track.cpp ksu_daq_sim/src/gamepad.cpp
+  ksu_daq_sim/src/plan_follower.cpp)
 target_include_directories(ksu_daq_sim PUBLIC ksu_daq_sim/include)
-target_link_libraries(ksu_daq_sim PUBLIC ksu_daq_plant_model PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(ksu_daq_sim PUBLIC ksu_daq_plant_model ksu_daq_models PRIVATE nlohmann_json::nlohmann_json)
 
 add_executable(ksu_daq_plant ksu_daq_plant_app/main.cpp)
 target_link_libraries(ksu_daq_plant PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_models ksu_daq_sim ksu_can foxglove_cpp

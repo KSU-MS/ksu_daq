@@ -25,6 +25,7 @@ stdenv.mkDerivation {
       ../ksu_daq_models
       ../ksu_daq_plant_app
       ../ksu_daq_sim
+      ../plans
       ../plant
       ../tracks
       ../vehicle_params
@@ -56,7 +57,7 @@ stdenv.mkDerivation {
   postInstall = ''
     install -Dm755 socket_can_test $tests/bin/socket_can_test
     mkdir -p $out/share
-    cp -r $src/vehicle_params $src/tracks $out/share/
+    cp -r $src/vehicle_params $src/tracks $src/plans $out/share/
     mkdir -p $out/share/plant && cp $src/plant/*.json $out/share/plant/
   '';
 

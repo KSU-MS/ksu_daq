@@ -24,6 +24,10 @@ struct Track {
 
   static std::optional<Track> load(const std::string& path, std::string& error);
 
+  // The course cones (not the start chute) a car at (x, y, heading psi) touches: its footprint
+  // a rectangle half_length by half_width about that point
+  std::vector<size_t> cones_touching(double x, double y, double psi, double half_length, double half_width) const;
+
   // The local frame's equirectangular projection, as kmslap made it
   void to_lat_lon(double x_m, double y_m, double& lat, double& lon) const;
 };

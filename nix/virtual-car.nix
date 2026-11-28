@@ -9,11 +9,12 @@ writeShellApplication {
   text = ''
     usage() {
       cat >&2 <<EOF
-    Usage: $0 [--gamepad DEV] [--vcu]
+    Usage: $0 [--gamepad DEV] [--vcu] [--autodrive]
 
       --gamepad DEV  drive with a gamepad (default /dev/input/js0 if it's there)
       --vcu          take the torque from a VCU on vcan_inv (kms-vcu's SIL) instead of the
                      gamepad's throttle through the VCU's pedal map
+      --autodrive    lap ac18 on its own (kmslap's driver on its lap plan)
 
     Needs vcan_acc, vcan_inv and vcan_daq: sudo tools/sil/setup_vcan.sh in kms-vcu.
     Recordings go in \$KSU_VIRTUAL_DIR (default ~/.local/state/ksu-virtual-car).
@@ -23,10 +24,12 @@ writeShellApplication {
 
     pad=/dev/input/js0
     vcu=0
+    auto=0
     while (( $# )); do
       case "$1" in
         --gamepad) [[ $# -ge 2 ]] || usage; pad=$2; shift 2 ;;
         --vcu) vcu=1; shift ;;
+        --autodrive) auto=1; shift ;;
         *) usage ;;
       esac
     done
@@ -42,7 +45,9 @@ writeShellApplication {
     mkdir -p "$dir/recordings"
 
     plant_args=(--inv vcan_inv --daq vcan_daq)
-    if [[ -e $pad ]]; then
+    if (( auto )); then
+      plant_args+=(--autodrive)
+    elif [[ -e $pad ]]; then
       plant_args+=(--gamepad "$pad")
       (( vcu )) || plant_args+=(--torque-from-gamepad)
     else

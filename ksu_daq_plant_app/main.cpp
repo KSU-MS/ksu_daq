@@ -15,6 +15,7 @@
 #include "ksu_daq/core/signals.hpp"
 #include "ksu_daq/models/vehicle_params.hpp"
 #include "ksu_daq/sim/gamepad.hpp"
+#include "ksu_daq/sim/plan_follower.hpp"
 #include "ksu_daq/sim/plant_model.hpp"
 #include "ksu_daq/sim/track.hpp"
 
@@ -36,7 +37,9 @@
 #include <iostream>
 #include <memory>
 #include <numbers>
+#include <filesystem>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -68,6 +71,8 @@ struct Options {
   std::string inv = "vcan_inv";
   std::string daq = "vcan_daq";
   bool torque_from_gamepad = false;
+  bool autodrive = false;
+  std::string plan;  // default plans/<track>_<vehicle>.json
   std::string gamepad;
   int steer_axis = 0, throttle_axis = 5, brake_axis = 2, reset_button = 1;
   std::string host = "0.0.0.0";
@@ -81,6 +86,8 @@ void usage(const char* program, std::ostream& out) {
       << "      --daq IF              the DAQ bus (default vcan_daq)\n"
       << "      --gamepad DEV         drive with a gamepad (e.g. /dev/input/js0): steering, brake\n"
       << "      --torque-from-gamepad its throttle through the VCU's pedal map, without a VCU\n"
+      << "      --autodrive           lap the track on its own: kmslap's driver on its lap plan\n"
+      << "      --plan FILE           the lap plan (default plans/<track>_" KSU_VEHICLE ".json)\n"
       << "      --steer-axis N        (default 0)   --throttle-axis N (default 5)\n"
       << "      --brake-axis N        (default 2)   --reset-button N  (default 1: back to the start)\n"
       << "      --plant FILE          the plant layout (default the " KSU_VEHICLE " build's)\n"
@@ -98,7 +105,7 @@ bool parse(const char* text, T& out) {
   return err == std::errc() && end == view.data() + view.size();
 }
 
-enum Long { Inv = 1000, Daq, Pad, TorquePad, SteerAxis, ThrottleAxis, BrakeAxis, ResetButton, Plant, Params, TrackOpt,
+enum Long { Inv = 1000, Daq, Pad, TorquePad, Autodrive, PlanOpt, SteerAxis, ThrottleAxis, BrakeAxis, ResetButton, Plant, Params, TrackOpt,
             Host };
 
 std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
@@ -107,6 +114,8 @@ std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
     {"daq", required_argument, nullptr, Daq},
     {"gamepad", required_argument, nullptr, Pad},
     {"torque-from-gamepad", no_argument, nullptr, TorquePad},
+    {"autodrive", no_argument, nullptr, Autodrive},
+    {"plan", required_argument, nullptr, PlanOpt},
     {"steer-axis", required_argument, nullptr, SteerAxis},
     {"throttle-axis", required_argument, nullptr, ThrottleAxis},
     {"brake-axis", required_argument, nullptr, BrakeAxis},
@@ -128,6 +137,8 @@ std::optional<Options> parse_options(int argc, char** argv, int& exit_code) {
       case Daq: o.daq = optarg; break;
       case Pad: o.gamepad = optarg; break;
       case TorquePad: o.torque_from_gamepad = true; break;
+      case Autodrive: o.autodrive = true; break;
+      case PlanOpt: o.plan = optarg; break;
       case SteerAxis: ok = parse(optarg, o.steer_axis); break;
       case ThrottleAxis: ok = parse(optarg, o.throttle_axis); break;
       case BrakeAxis: ok = parse(optarg, o.brake_axis); break;
@@ -295,7 +306,8 @@ foxglove::messages::Quaternion yaw_quaternion(double yaw) {
   return foxglove::messages::Quaternion{0, 0, std::sin(yaw / 2), std::cos(yaw / 2)};
 }
 
-foxglove::messages::SceneUpdate track_scene(const Track& track) {
+// The track, and the racing line a lap plan drives (if there is one)
+foxglove::messages::SceneUpdate track_scene(const Track& track, const ksu_daq::sim::Plan* plan) {
   foxglove::messages::SceneEntity e;
   e.frame_id = "world";
   e.id = "track";
@@ -319,6 +331,16 @@ foxglove::messages::SceneUpdate track_scene(const Track& track) {
     line.points.push_back(foxglove::messages::Point3{track.x[i], track.y[i], 0.01});
   }
   e.lines.push_back(line);
+  if (plan != nullptr) {
+    foxglove::messages::LinePrimitive racing;
+    racing.type = foxglove::messages::LinePrimitive::LineType::LINE_LOOP;
+    racing.thickness = 0.08;
+    racing.color = foxglove::messages::Color{0.1, 0.9, 0.3, 0.8};
+    for (size_t i = 0; i < plan->x.size(); ++i) {
+      racing.points.push_back(foxglove::messages::Point3{plan->x[i], plan->y[i], 0.02});
+    }
+    e.lines.push_back(std::move(racing));
+  }
   foxglove::messages::SceneUpdate u;
   u.entities.push_back(std::move(e));
   return u;
@@ -390,15 +412,54 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  // The car at the start of the track, along it
+  // With --autodrive, kmslap's driver on its lap plan for this track
+  std::optional<ksu_daq::sim::Plan> plan;
+  std::optional<ksu_daq::sim::PlanFollower> driver;
+  if (o.autodrive) {
+    const std::string plan_path =
+      !o.plan.empty() ? o.plan
+                      : std::string(KSU_DAQ_SHARE_DIR) + "/plans/" + std::filesystem::path(o.track).stem().string() + "_" +
+                          plant->vehicle() + ".json";
+    plan = ksu_daq::sim::Plan::load(plan_path, error);
+    if (!plan) {
+      spdlog::critical("{}", error);
+      return 1;
+    }
+    spdlog::info("autodrive: {} (plan {:.2f} s)", plan_path, plan->lap_time);
+  }
+
+  // The car at the start of the track, along it; with a plan, rolling at its first point and
+  // speed
+  const double tire_radius = car("tire_radius", 0.229);
   const auto start = [&] {
+    if (plan) {
+      driver = ksu_daq::sim::PlanFollower::create(*plan, *params, error);
+      if (!driver) {
+        throw std::runtime_error(error);
+      }
+      auto& x = plant->state();
+      x = plant->initial_state();
+      x[size_t(s->X)] = plan->x[0];
+      x[size_t(s->Y)] = plan->y[0];
+      x[size_t(s->psi)] = plan->heading[0] - plan->beta_ff[0];
+      x[size_t(s->vx)] = plan->v[0];
+      for (const int w : s->omega) {
+        x[size_t(w)] = plan->v[0] / tire_radius;
+      }
+      return;
+    }
     plant->state() = plant->initial_state();
     plant->state()[size_t(s->X)] = track->x.front();
     plant->state()[size_t(s->Y)] = track->y.front();
     plant->state()[size_t(s->psi)] = track->heading.empty() ? std::atan2(track->y[1] - track->y[0], track->x[1] - track->x[0])
                                                             : track->heading.front();
   };
-  start();
+  try {
+    start();
+  } catch (const std::exception& e) {
+    spdlog::critical("autodrive: {}", e.what());
+    return 1;
+  }
   spdlog::info("ksu_daq_plant: {} ({}) on {}, {} cones; CAN {} and {}; Foxglove {}:{}", plant->vehicle(),
                plant->generated_by(), track->name, track->cones.size(), o.inv, o.daq, o.host, o.port);
 
@@ -450,13 +511,17 @@ int main(int argc, char** argv) {
     spdlog::critical("can't make the Foxglove channels");
     return 1;
   }
-  const auto track_update = track_scene(*track);
+  const auto track_update = track_scene(*track, plan ? &*plan : nullptr);
 
   const int substeps = std::max(1, int(std::lround(1e-3 / plant->dt())));
   int64_t next = monotonic_ns();
   uint64_t tick = 0, late = 0;
   double sim_time = 0;
   bool reset_held = false;
+  ksu_daq::sim::DriverCommand cmd;
+  int laps_seen = 0;
+  double lap_start = 0;
+  std::set<size_t> cones_hit;
   int sig = 0;
   while ((sig = ksu_daq::core::wait_for_shutdown_signal(std::chrono::milliseconds(0))) == 0) {
     next += kTickNs;
@@ -477,13 +542,28 @@ int main(int argc, char** argv) {
       const bool reset = pad->button(o.reset_button);
       if (reset && !reset_held) {
         start();
+        laps_seen = 0;
+        lap_start = sim_time;
+        cones_hit.clear();
         spdlog::info("back to the start");
       }
       reset_held = reset;
     }
-    in[size_t(s->steer)] = steer * kSteeringWheelMax / steer_ratio;
-    in[size_t(s->brake_torque)] = brake * max_brake;
-    in[size_t(s->torque_cmd)] = o.torque_from_gamepad ? throttle * kPedalMapNm : vcu_torque.load();
+    if (driver) {
+      // kmslap's driver at 100 Hz, as in its sim; its pedal through the VCU's pedal map
+      if (tick % 10 == 0) {
+        const auto& x = plant->state();
+        cmd = (*driver)(sim_time, {x[size_t(s->X)], x[size_t(s->Y)], x[size_t(s->psi)], x[size_t(s->vx)],
+                                   x[size_t(s->vy)], x[size_t(s->r)], plant->outputs()[size_t(s->ay)]});
+      }
+      in[size_t(s->steer)] = cmd.steering_wheel / steer_ratio;
+      in[size_t(s->brake_torque)] = cmd.brake * max_brake;
+      in[size_t(s->torque_cmd)] = cmd.pedal * plan->peak_torque;
+    } else {
+      in[size_t(s->steer)] = steer * kSteeringWheelMax / steer_ratio;
+      in[size_t(s->brake_torque)] = brake * max_brake;
+      in[size_t(s->torque_cmd)] = o.torque_from_gamepad ? throttle * kPedalMapNm : vcu_torque.load();
+    }
 
     for (int i = 0; i < substeps; ++i) {
       if (!plant->step()) {
@@ -497,6 +577,16 @@ int main(int argc, char** argv) {
     const auto& y = plant->outputs();
     if (tick % 10 == 0) {
       can_out.send(*plant, *s, *track);
+      for (const size_t c : track->cones_touching(x[size_t(s->X)], x[size_t(s->Y)], x[size_t(s->psi)], 1.4, 0.7)) {
+        cones_hit.insert(c);
+      }
+      if (driver && driver->laps_done() > laps_seen) {
+        laps_seen = driver->laps_done();
+        const double crossed = driver->lap_times().back();
+        spdlog::info("lap {}: {:.2f} s, {} cones", laps_seen, crossed - lap_start, cones_hit.size());
+        lap_start = crossed;
+        cones_hit.clear();
+      }
       const uint64_t now = realtime_ns();
       foxglove::messages::FrameTransform tf;
       tf.parent_frame_id = "world";
@@ -514,7 +604,12 @@ int main(int argc, char** argv) {
         {"omega", {x[size_t(s->omega[0])], x[size_t(s->omega[1])], x[size_t(s->omega[2])], x[size_t(s->omega[3])]}},
         {"kappa", {x[size_t(s->kappa[0])], x[size_t(s->kappa[1])], x[size_t(s->kappa[2])], x[size_t(s->kappa[3])]}},
         {"fz", {y[size_t(s->fz[0])], y[size_t(s->fz[1])], y[size_t(s->fz[2])], y[size_t(s->fz[3])]}},
-        {"vcu_frames", vcu_frames.load()}};
+        {"vcu_frames", vcu_frames.load()}, {"cones_this_lap", cones_hit.size()}};
+      if (driver) {
+        st["driver"] = {{"pedal", cmd.pedal}, {"brake", cmd.brake}, {"steering_wheel", cmd.steering_wheel},
+                        {"lateral_error", driver->lateral_error()}, {"laps", driver->laps_done()},
+                        {"lap_time", sim_time - lap_start}};
+      }
       const std::string text = st.dump();
       state_channel->log(reinterpret_cast<const std::byte*>(text.data()), text.size(), now);
     }
@@ -528,7 +623,7 @@ int main(int argc, char** argv) {
       spdlog::info("t {:.0f} s: at ({:.1f}, {:.1f}) m, {:.1f} m/s, {:.0f} N m, {:.0f} V {:.0f} A, SOC {:.3f}{}{}{}",
                    sim_time, x[size_t(s->X)], x[size_t(s->Y)], x[size_t(s->vx)], y[size_t(s->motor_torque)],
                    x[size_t(s->bus_v)], y[size_t(s->bus_i)], x[size_t(s->soc)],
-                   !o.torque_from_gamepad && vcu_frames.load() == 0 ? "; no torque command from a VCU yet" : "",
+                   !o.torque_from_gamepad && !driver && vcu_frames.load() == 0 ? "; no torque command from a VCU yet" : "",
                    late > 0 ? fmt::format("; {} times behind", late) : "",
                    can_out.failed() > 0 ? fmt::format("; {} frames not sent", can_out.failed()) : "");
     }
