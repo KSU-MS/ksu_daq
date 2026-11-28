@@ -1,0 +1,285 @@
+schema = 1
+vehicle = "awd_emrax_dti"
+generated_by = "kmslap export-params, python-data-analysis 83363d0-dirty"
+
+# what each field's source means
+[sources]
+measured = "measured on a car of ours (the note says which test)"
+datasheet = "from a datasheet (the note cites it)"
+fitted = "fitted to logged data"
+estimate = "not measured: a guess, or carried over unverified (ESTIMATE)"
+placeholder = "a stand-in until the value is known"
+rule = "set by the FSAE rules"
+standard = "a physical constant or standard value"
+config = "a choice: which drivetrain, a policy setting"
+numerical = "a solver or smoothing setting, not physics"
+
+[car.mass]
+value = 300.5
+unit = "kg"
+source = "estimate"
+note = "the awd_emrax_dti variant's, from the current car's and its parts' masses (car/drivetrain.py mass_breakdown; part masses ESTIMATE). Current car: 285.0, car + driver; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+
+[car.cg_height]
+value = 0.27298202995008325
+unit = "m"
+source = "estimate"
+note = "the awd_emrax_dti variant's, from the current car's and its parts' masses (car/drivetrain.py mass_breakdown; part masses ESTIMATE). Current car: 0.2751, carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+
+[car.wheelbase]
+value = 1.61544
+unit = "m"
+source = "estimate"
+note = "carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+
+[car.front_weight]
+value = 0.523594009983361
+unit = "1"
+source = "estimate"
+note = "the awd_emrax_dti variant's, from the current car's and its parts' masses (car/drivetrain.py mass_breakdown; part masses ESTIMATE). Current car: 0.5, static fraction of weight on the front axle; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+
+[car.tire_radius]
+value = 0.229
+unit = "m"
+source = "estimate"
+note = "loaded radius; carried over from accel_weight_transfer.ipynb (KS6e-ish), not re-measured"
+
+[car.final_drive]
+value = 4.18
+unit = "1"
+source = "estimate"
+note = "motor rev / wheel rev: the VCU's GEAR_RATIO (kms-vcu include/parameters.hpp); not measured"
+
+[car.driveline_eff]
+value = 0.95
+unit = "1"
+source = "estimate"
+note = "chain + bearings"
+
+[car.motor_eff]
+value = 0.9
+unit = "1"
+source = "estimate"
+note = "motor * inverter, battery -> shaft"
+
+[car.cda]
+value = 1.3
+unit = "m^2"
+source = "measured"
+note = "KS7e aero tests 2024-07-06, coast-downs: 1.2-1.45, middle taken; wing closed"
+
+[car.cla]
+value = 1.69
+unit = "m^2"
+source = "measured"
+note = "KS7e aero tests 2024-07-06, shock pots calibrated by load transfer; wing closed"
+
+[car.aero_front]
+value = 0.45
+unit = "1"
+source = "measured"
+note = "KS7e aero tests 2024-07-06; fraction of downforce on the front axle"
+
+[car.rho]
+value = 1.226
+unit = "kg/m^3"
+source = "standard"
+note = "air density"
+
+[car.crr]
+value = 0.015
+unit = "1"
+source = "estimate"
+note = "rolling resistance coefficient"
+
+[car.overhang_front]
+value = 0.9039999999999999
+unit = "m"
+source = "estimate"
+note = "wing reach ahead of the front axle: FSAE 2027 T.7.5 limit less ~1 inch (user's recollection)"
+
+[car.overhang_rear]
+value = 0.45399999999999996
+unit = "m"
+source = "estimate"
+note = "wing reach behind the rear axle: FSAE 2027 T.7.5 limit less ~1 inch (user's recollection)"
+
+[car.wheel_inertia]
+value = 0.1
+unit = "kg m^2"
+source = "estimate"
+note = "per wheel + tire"
+
+[car.rear_driveline_inertia]
+value = 0.01
+unit = "kg m^2"
+source = "estimate"
+note = "sprocket / diff / axle, wheel side"
+
+[car.pitch_tau]
+value = 0.05
+unit = "s"
+source = "estimate"
+note = "first-order lag on the acceleration used for longitudinal load transfer"
+
+[car.torque_tau]
+value = 0.03
+unit = "s"
+source = "estimate"
+note = "inverter torque response lag; KS5e logs show 30-60 ms command to feedback, part logging latency"
+
+[car.power_limit]
+value = 80000.0
+unit = "W"
+source = "rule"
+note = "at the accumulator, FSAE EV.3.3.1"
+
+[car.track_front]
+value = 1.22
+unit = "m"
+source = "estimate"
+note = ""
+
+[car.track_rear]
+value = 1.2
+unit = "m"
+source = "estimate"
+note = ""
+
+[car.yaw_inertia]
+value = 110.0
+unit = "kg m^2"
+source = "estimate"
+note = "about the CG, with driver"
+
+[car.roll_stiffness_front]
+value = 0.5
+unit = "1"
+source = "estimate"
+note = "front share of lateral load transfer"
+
+[car.roll_tau]
+value = 0.05
+unit = "s"
+source = "estimate"
+note = "lag on lateral load transfer (roll)"
+
+[car.steer_ratio]
+value = 4.5
+unit = "1"
+source = "estimate"
+note = "steering wheel angle / road wheel angle"
+
+[car.diff_preload]
+value = 15.0
+unit = "N m"
+source = "estimate"
+note = "Drexler LSD preload across the clutches"
+
+[car.diff_lock_drive]
+value = 0.4
+unit = "1"
+source = "estimate"
+note = "Drexler LSD locking per input torque, drive"
+
+[car.diff_lock_coast]
+value = 0.3
+unit = "1"
+source = "estimate"
+note = "Drexler LSD locking per input torque, coast"
+
+[car.diff_slip_eps]
+value = 2.0
+unit = "rad/s"
+source = "numerical"
+note = "wheel speed difference below which the clutches stick (sim smoothing)"
+
+[car.brake_bias_front]
+value = 0.65
+unit = "1"
+source = "estimate"
+note = "front share of brake torque"
+
+[car.max_brake_torque]
+value = 1500.0
+unit = "N m"
+source = "estimate"
+note = "summed over the wheels at full pedal"
+
+[car.regen_inverter_eff]
+value = 0.97
+unit = "1"
+source = "estimate"
+note = "AC -> DC generating"
+
+[car.regen_coulombic_eff]
+value = 0.99
+unit = "1"
+source = "estimate"
+note = "charge stored / charge pushed in"
+
+[car.regen_min_speed]
+value = 1.3888888888888888
+unit = "m/s"
+source = "config"
+note = "no regen below (5 km/h, FSAE-style)"
+
+[car.regen_fade_speed]
+value = 2.2222222222222223
+unit = "m/s"
+source = "config"
+note = "full regen above (8 km/h), linear fade between"
+
+[car.drs_cda_open]
+value = 1.14
+unit = "m^2"
+source = "estimate"
+note = "wing open; from typical rear-wing shares (no DRS test)"
+
+[car.drs_cla_open]
+value = 1.22
+unit = "m^2"
+source = "estimate"
+note = "wing open; from typical rear-wing shares (no DRS test)"
+
+[car.drs_aero_front_open]
+value = 0.62
+unit = "1"
+source = "estimate"
+note = "wing open; from typical rear-wing shares (no DRS test)"
+
+[car.central_drive]
+value = true
+unit = ""
+source = "config"
+note = "the EMRAX driving the rear wheels through chain + LSD"
+
+[car.hub_front]
+value = true
+unit = ""
+source = "config"
+note = "a hub motor at each front wheel"
+
+[car.hub_rear]
+value = false
+unit = ""
+source = "config"
+note = "a hub motor at each rear wheel"
+
+[car.hub_motor]
+value = "dti"
+unit = ""
+source = "config"
+note = "dti (F-SiC kit F-MOT) or amk (DD5)"
+
+[car.hub_ratio]
+value = 13.0
+unit = "1"
+source = "estimate"
+note = "hub gearbox reduction, motor rev / wheel rev"
+
+[car.hub_gear_eff]
+value = 0.97
+unit = "1"
+source = "estimate"
+note = "hub gearbox efficiency"

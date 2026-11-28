@@ -150,10 +150,20 @@ TEST(WheelLoads, MatchesKmslap) {
 
     std::ifstream in(file);
     std::string line;
-    std::getline(in, line);
+    // Either line ending
+    const auto next_line = [&] {
+      if (!std::getline(in, line)) {
+        return false;
+      }
+      if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+      }
+      return true;
+    };
+    next_line();
     ASSERT_EQ(line, "vx,ax,ay,fz_fl,fz_fr,fz_rl,fz_rr") << file;
     int rows = 0;
-    while (std::getline(in, line)) {
+    while (next_line()) {
       std::istringstream row(line);
       std::vector<double> v;
       for (std::string cell; std::getline(row, cell, ',');) {
