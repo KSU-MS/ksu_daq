@@ -1,7 +1,7 @@
-# The C++ logger for one vehicle. For now: the build skeleton and its smoke test, which
-# writes an MCAP with one channel per message of the vehicle's schema and checks it with
-# the mcap CLI.
-{ lib, stdenv, cmake, protobuf, foxglove-sdk, mcap-cli, ksu_can, vehicle }:
+# The C++ logger for one vehicle. The checks run the unit tests (the SocketCAN ones skip in
+# the sandbox, which can't create vcan interfaces) and the smoke test, which writes an MCAP
+# with one channel per message of the vehicle's schema and checks it with the mcap CLI.
+{ lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, mcap-cli, ksu_can, vehicle }:
 
 let
   can = ksu_can.${vehicle};
@@ -12,11 +12,17 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [ ../CMakeLists.txt ../tests ];
+    fileset = lib.fileset.unions [
+      ../CMakeLists.txt
+      ../ksu_daq_app
+      ../ksu_daq_comms
+      ../ksu_daq_core
+      ../tests
+    ];
   };
 
   nativeBuildInputs = [ cmake mcap-cli ];
-  buildInputs = [ protobuf foxglove-sdk ];
+  buildInputs = [ protobuf foxglove-sdk spdlog gtest ];
 
   cmakeFlags = [ "-DKSU_CAN_DIR=${can}" ];
 
@@ -28,9 +34,9 @@ stdenv.mkDerivation {
     [ "$got" -eq "$want" ]
   '';
 
-  installPhase = ''
-    runHook preInstall
-    install -Dm644 smoke.mcap $out/share/ksu_daq/smoke.mcap
-    runHook postInstall
-  '';
+  meta = {
+    description = "KSU car computer logger, built for the ${vehicle} vehicle";
+    mainProgram = "ksu_daq";
+    platforms = lib.platforms.linux;
+  };
 }

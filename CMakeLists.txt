@@ -13,17 +13,38 @@ endif()
 
 find_package(Protobuf CONFIG REQUIRED)
 find_package(foxglove-sdk CONFIG REQUIRED)
+find_package(spdlog CONFIG REQUIRED)
 foxglove_sdk_add_cpp_library(foxglove_cpp TYPE STATIC)
+
+add_compile_options(-Wall -Wextra)
 
 # An OBJECT library, so the generated descriptors are linked in even where no code names
 # a message type: the logger finds them by name in the generated pool.
 add_library(ksu_can OBJECT ${KSU_CAN_DIR}/src/ksu_can.pb.cc ${KSU_CAN_DIR}/src/can_frames.c)
-target_include_directories(ksu_can PUBLIC ${KSU_CAN_DIR}/include)
+target_include_directories(ksu_can SYSTEM PUBLIC ${KSU_CAN_DIR}/include)
 target_link_libraries(ksu_can PUBLIC protobuf::libprotobuf)
+
+add_library(ksu_daq_core STATIC ksu_daq_core/src/args.cpp ksu_daq_core/src/signals.cpp)
+target_include_directories(ksu_daq_core PUBLIC ksu_daq_core/include)
+
+add_library(ksu_daq_comms STATIC ksu_daq_comms/src/socket_can.cpp)
+target_include_directories(ksu_daq_comms PUBLIC ksu_daq_comms/include)
+target_link_libraries(ksu_daq_comms PUBLIC spdlog::spdlog)
+
+add_executable(ksu_daq ksu_daq_app/main.cpp)
+target_link_libraries(ksu_daq PRIVATE ksu_daq_core ksu_daq_comms)
+install(TARGETS ksu_daq)
 
 include(CTest)
 if(BUILD_TESTING)
+  find_package(GTest CONFIG REQUIRED)
+  include(GoogleTest)
+
   add_executable(foxglove_smoke tests/foxglove_smoke.cpp)
   target_link_libraries(foxglove_smoke PRIVATE ksu_can foxglove_cpp)
   add_test(NAME foxglove_smoke COMMAND foxglove_smoke ${CMAKE_CURRENT_BINARY_DIR}/smoke.mcap)
+
+  add_executable(socket_can_test tests/socket_can_test.cpp)
+  target_link_libraries(socket_can_test PRIVATE ksu_daq_comms GTest::gtest_main)
+  gtest_discover_tests(socket_can_test)
 endif()
