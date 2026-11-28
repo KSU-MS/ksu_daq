@@ -1,7 +1,8 @@
 # The C++ logger for one vehicle. The checks run the unit tests (the SocketCAN ones skip in
 # the sandbox, which can't create vcan interfaces) and the smoke test, which writes an MCAP
 # with one channel per message of the vehicle's schema and checks it with the mcap CLI.
-{ lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, mcap-cli, ksu_can, vehicle }:
+{ lib, stdenv, cmake, protobuf, foxglove-sdk, spdlog, gtest, mcap-cli, ksu_can, vehicle
+, daqRev ? "unknown", dbcRev ? "unknown" }:
 
 let
   can = ksu_can.${vehicle};
@@ -17,6 +18,7 @@ stdenv.mkDerivation {
       ../ksu_daq_app
       ../ksu_daq_comms
       ../ksu_daq_core
+      ../ksu_daq_logging
       ../tests
     ];
   };
@@ -24,7 +26,12 @@ stdenv.mkDerivation {
   nativeBuildInputs = [ cmake mcap-cli ];
   buildInputs = [ protobuf foxglove-sdk spdlog gtest ];
 
-  cmakeFlags = [ "-DKSU_CAN_DIR=${can}" ];
+  cmakeFlags = [
+    "-DKSU_CAN_DIR=${can}"
+    "-DKSU_VEHICLE=${vehicle}"
+    "-DKSU_DAQ_REV=${daqRev}"
+    "-DKSU_DBC_REV=${dbcRev}"
+  ];
 
   doCheck = true;
   postCheck = ''

@@ -32,8 +32,18 @@ add_library(ksu_daq_comms STATIC ksu_daq_comms/src/socket_can.cpp)
 target_include_directories(ksu_daq_comms PUBLIC ksu_daq_comms/include)
 target_link_libraries(ksu_daq_comms PUBLIC spdlog::spdlog)
 
+add_library(ksu_daq_logging STATIC ksu_daq_logging/src/logger.cpp ksu_daq_logging/src/recorder.cpp)
+target_include_directories(ksu_daq_logging PUBLIC ksu_daq_logging/include)
+target_link_libraries(ksu_daq_logging PUBLIC foxglove_cpp protobuf::libprotobuf spdlog::spdlog)
+
+set(KSU_VEHICLE "unknown" CACHE STRING "Vehicle this build is for (ksu-ms-dbc vehicles.json)")
+set(KSU_DAQ_REV "unknown" CACHE STRING "ksu_daq revision, recorded in each MCAP file")
+set(KSU_DBC_REV "unknown" CACHE STRING "ksu-ms-dbc revision, recorded in each MCAP file")
+
 add_executable(ksu_daq ksu_daq_app/main.cpp)
-target_link_libraries(ksu_daq PRIVATE ksu_daq_core ksu_daq_comms)
+target_link_libraries(ksu_daq PRIVATE ksu_daq_core ksu_daq_comms ksu_daq_logging ksu_can)
+target_compile_definitions(ksu_daq PRIVATE KSU_VEHICLE="${KSU_VEHICLE}" KSU_DAQ_REV="${KSU_DAQ_REV}"
+  KSU_DBC_REV="${KSU_DBC_REV}")
 install(TARGETS ksu_daq)
 
 include(CTest)

@@ -25,8 +25,9 @@
       systems = [ "x86_64-linux" "aarch64-linux" ];
 
       # The cars ksu-ms-dbc builds a DBC for (car_<vehicle>.dbc); one C++ logger build each.
-      vehicles = builtins.attrNames (builtins.fromJSON
-        (builtins.readFile "${can_pkg_flake}/gen_tool/vehicles.json")).vehicles;
+      vehiclesJson = (builtins.fromJSON (builtins.readFile "${can_pkg_flake}/gen_tool/vehicles.json")).vehicles;
+      vehicles = builtins.attrNames vehiclesJson;
+      defaultVehicle = nixpkgs.lib.findFirst (v: vehiclesJson.${v}.default or false) (builtins.head vehicles) vehicles;
       perVehicle = f: nixpkgs.lib.genAttrs vehicles f;
 
       my_overlays = [
@@ -36,7 +37,12 @@
           proto_gen_pkg = final.callPackage ./dbc_proto_bin_gen.nix { };
           foxglove-sdk = final.callPackage ./nix/foxglove-sdk.nix { };
           ksu_can = perVehicle (vehicle: final.callPackage ./nix/vehicle-can.nix { inherit vehicle; });
-          ksu_daq = perVehicle (vehicle: final.callPackage ./nix/ksu-daq-cpp.nix { inherit vehicle; });
+          ksu_can_default_vehicle = defaultVehicle;
+          ksu_daq = perVehicle (vehicle: final.callPackage ./nix/ksu-daq-cpp.nix {
+            inherit vehicle;
+            daqRev = self.shortRev or self.dirtyShortRev or "unknown";
+            dbcRev = can_pkg_flake.shortRev or "unknown";
+          });
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (import ./nix/python-packages.nix { inherit (final) fetchgit; })
             (pyfinal: pyprev: {
@@ -58,9 +64,9 @@
 
       overlays.default = nixpkgs.lib.composeManyExtensions my_overlays;
 
-      # The logger as a systemd service; brings the overlay with it.
+      # The loggers as systemd services (Python: data_writer, C++: ksu_daq); brings the overlay with it.
       nixosModules.default = {
-        imports = [ ./module.nix ];
+        imports = [ ./module.nix ./cpp-module.nix ];
         nixpkgs.overlays = [ self.overlays.default ];
       };
 
@@ -68,6 +74,7 @@
         inherit (pkgs) py_data_acq_pkg py_dbc_proto_gen_pkg proto_gen_pkg can_pkg foxglove-sdk;
         ksu_can_proto_py = pkgs.python3Packages.ksu_can_proto_py;
         default = pkgs.py_data_acq_pkg;
+        ksu_daq = pkgs.ksu_daq.${defaultVehicle};
       }
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu-can-${vehicle}" pkg) pkgs.ksu_can
       // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq);

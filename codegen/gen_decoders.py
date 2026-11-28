@@ -81,6 +81,13 @@ def string_literal(text: str) -> str:
     return '"' + "".join(out) + '"'
 
 
+def embed(path: Path) -> str:
+    """A file as an unsigned char array initializer, 24 values a line."""
+    data = path.read_bytes()
+    rows = (", ".join(str(b) for b in data[i:i + 24]) for i in range(0, len(data), 24))
+    return "\n  " + ",\n  ".join(rows) + ",\n"
+
+
 def whole(value) -> bool:
     return float(value).is_integer()
 
@@ -194,6 +201,7 @@ def main() -> None:
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 namespace ksu_can {{
 
@@ -205,6 +213,10 @@ struct MessageInfo {{
 
 // Every message in the vehicle's DBC
 std::span<const MessageInfo> messages();
+
+// The DBC and ksu_can.proto this was generated from, to attach to recordings
+std::string_view dbc_text();
+std::string_view proto_text();
 
 class Decoder {{
  public:
@@ -241,6 +253,9 @@ namespace ksu_can {{
 
 namespace {{
 
+constexpr unsigned char kDbc[] = {{{embed(dbc_path)}}};
+constexpr unsigned char kProto[] = {{{embed(proto_path)}}};
+
 constexpr MessageInfo kMessages[] = {{
 {chr(10).join(infos)}
 }};
@@ -249,6 +264,8 @@ constexpr MessageInfo kMessages[] = {{
 }}  // namespace
 
 std::span<const MessageInfo> messages() {{ return kMessages; }}
+std::string_view dbc_text() {{ return {{reinterpret_cast<const char*>(kDbc), sizeof(kDbc)}}; }}
+std::string_view proto_text() {{ return {{reinterpret_cast<const char*>(kProto), sizeof(kProto)}}; }}
 
 struct Decoder::Messages {{
 {chr(10).join(members)}
