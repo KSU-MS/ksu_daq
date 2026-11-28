@@ -1,14 +1,17 @@
-// The parameter loader, the wheel-load estimator by hand, and parity with kmslap's
-// estimate_fz on the vectors it exports (tests/vectors/wheel_loads_<vehicle>.csv, with
-// vehicle_params/<vehicle>.toml).
+// The parameter loader, the wheel-load estimator by hand, and parity with kmslap on the
+// vectors it exports (tests/vectors/<kind>_<vehicle>.csv, with vehicle_params/<vehicle>.toml):
+// estimate_fz, and the pack's Pack.solve_at and Pack.step.
+#include "ksu_daq/models/pack.hpp"
 #include "ksu_daq/models/vehicle_params.hpp"
 #include "ksu_daq/models/wheel_loads.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -125,30 +128,37 @@ TEST(WheelLoads, TransfersAndClamps) {
   EXPECT_DOUBLE_EQ(fz[2], 50.0);
 }
 
-TEST(WheelLoads, MatchesKmslap) {
+namespace {
+
+struct Vectors {
+  std::string vehicle;
+  VehicleParams params;
+  std::vector<std::vector<double>> rows;
+};
+
+// Every vehicle's tests/vectors/<kind>_<vehicle>.csv with that header, and its parameters
+std::vector<Vectors> load_vectors(const std::string& kind, const std::string& header) {
   const fs::path data(KSU_DAQ_MODELS_DATA);
-  std::vector<fs::path> files;
-  if (fs::is_directory(data / "tests" / "vectors")) {
-    for (const auto& entry : fs::directory_iterator(data / "tests" / "vectors")) {
-      const auto name = entry.path().filename().string();
-      if (name.starts_with("wheel_loads_") && name.ends_with(".csv")) {
-        files.push_back(entry.path());
-      }
+  std::vector<Vectors> out;
+  if (!fs::is_directory(data / "tests" / "vectors")) {
+    return out;
+  }
+  for (const auto& entry : fs::directory_iterator(data / "tests" / "vectors")) {
+    const auto name = entry.path().filename().string();
+    if (!name.starts_with(kind + "_") || !name.ends_with(".csv")) {
+      continue;
     }
-  }
-  if (files.empty()) {
-    GTEST_SKIP() << "no vectors from kmslap in " << (data / "tests" / "vectors");
-  }
-
-  for (const auto& file : files) {
-    const auto vehicle = file.stem().string().substr(std::string("wheel_loads_").size());
+    Vectors v;
+    v.vehicle = entry.path().stem().string().substr(kind.size() + 1);
     std::string error;
-    const auto params = VehicleParams::load((data / "vehicle_params" / (vehicle + ".toml")).string(), error);
-    ASSERT_TRUE(params) << error;
-    const auto p = WheelLoadParams::from(*params, error);
-    ASSERT_TRUE(p) << vehicle << ": " << error;
+    auto params = VehicleParams::load((data / "vehicle_params" / (v.vehicle + ".toml")).string(), error);
+    EXPECT_TRUE(params) << error;
+    if (!params) {
+      continue;
+    }
+    v.params = std::move(*params);
 
-    std::ifstream in(file);
+    std::ifstream in(entry.path());
     std::string line;
     // Either line ending
     const auto next_line = [&] {
@@ -161,22 +171,93 @@ TEST(WheelLoads, MatchesKmslap) {
       return true;
     };
     next_line();
-    ASSERT_EQ(line, "vx,ax,ay,fz_fl,fz_fr,fz_rl,fz_rr") << file;
-    int rows = 0;
+    EXPECT_EQ(line, header) << entry.path();
     while (next_line()) {
       std::istringstream row(line);
-      std::vector<double> v;
+      std::vector<double> cells;
       for (std::string cell; std::getline(row, cell, ',');) {
-        v.push_back(std::stod(cell));
+        cells.push_back(std::stod(cell));
       }
-      ASSERT_EQ(v.size(), 7u) << file << ": " << line;
-      const auto fz = estimate_wheel_loads(*p, v[0], v[1], v[2]);
-      for (int w = 0; w < 4; ++w) {
-        EXPECT_NEAR(fz[w], v[3 + w], 1e-9 * std::max(1.0, std::abs(v[3 + w]))) << vehicle << ": " << line;
-      }
-      ++rows;
+      v.rows.push_back(std::move(cells));
     }
-    EXPECT_GT(rows, 0) << file;
-    std::cout << vehicle << ": " << rows << " vectors match kmslap\n";
+    EXPECT_FALSE(v.rows.empty()) << entry.path();
+    out.push_back(std::move(v));
+  }
+  return out;
+}
+
+// Within 1e-9 relative; counts the ones that are bit for bit
+void expect_close(double got, double want, int& exact, const std::string& context) {
+  EXPECT_NEAR(got, want, 1e-9 * std::max(1.0, std::abs(want))) << context;
+  exact += got == want;
+}
+
+}  // namespace
+
+TEST(WheelLoads, MatchesKmslap) {
+  const auto all = load_vectors("wheel_loads", "vx,ax,ay,fz_fl,fz_fr,fz_rl,fz_rr");
+  if (all.empty()) {
+    GTEST_SKIP() << "no wheel_loads vectors from kmslap";
+  }
+  for (const auto& v : all) {
+    std::string error;
+    const auto p = WheelLoadParams::from(v.params, error);
+    ASSERT_TRUE(p) << v.vehicle << ": " << error;
+    int exact = 0;
+    for (const auto& r : v.rows) {
+      ASSERT_EQ(r.size(), 7u);
+      const auto fz = estimate_wheel_loads(*p, r[0], r[1], r[2]);
+      for (int w = 0; w < 4; ++w) {
+        expect_close(fz[w], r[3 + w], exact, v.vehicle);
+      }
+    }
+    std::cout << v.vehicle << ": " << v.rows.size() << " wheel-load vectors, " << exact << "/" << 4 * v.rows.size()
+              << " values bit for bit\n";
+  }
+}
+
+TEST(Pack, SolveMatchesKmslap) {
+  const auto all = load_vectors("pack_solve", "soc,temp_c,power_w,charge_peak,bus_v,current_a");
+  if (all.empty()) {
+    GTEST_SKIP() << "no pack_solve vectors from kmslap";
+  }
+  for (const auto& v : all) {
+    std::string error;
+    const auto p = PackParams::from(v.params, error);
+    ASSERT_TRUE(p) << v.vehicle << ": " << error;
+    int exact = 0;
+    for (const auto& r : v.rows) {
+      ASSERT_EQ(r.size(), 6u);
+      const auto op = pack_solve_at(*p, r[0], r[1], r[2], r[3] != 0);
+      const std::string context = v.vehicle + " soc " + std::to_string(r[0]) + " T " + std::to_string(r[1]) + " P " +
+                                  std::to_string(r[2]) + " peak " + std::to_string(r[3]);
+      expect_close(op.bus_v, r[4], exact, context);
+      expect_close(op.current_a, r[5], exact, context);
+    }
+    std::cout << v.vehicle << ": " << v.rows.size() << " pack_solve vectors, " << exact << "/" << 2 * v.rows.size()
+              << " values bit for bit\n";
+  }
+}
+
+TEST(Pack, StepMatchesKmslap) {
+  const auto all = load_vectors(
+    "pack_step", "soc,temp_c,current_a,dt,charge_peak_used,soc_next,temp_next,charge_peak_used_next");
+  if (all.empty()) {
+    GTEST_SKIP() << "no pack_step vectors from kmslap";
+  }
+  for (const auto& v : all) {
+    std::string error;
+    const auto p = PackParams::from(v.params, error);
+    ASSERT_TRUE(p) << v.vehicle << ": " << error;
+    int exact = 0;
+    for (const auto& r : v.rows) {
+      ASSERT_EQ(r.size(), 8u);
+      const auto next = pack_step(*p, {r[0], r[1], r[4]}, r[2], r[3]);
+      expect_close(next.soc, r[5], exact, v.vehicle);
+      expect_close(next.temp_c, r[6], exact, v.vehicle);
+      expect_close(next.charge_peak_used, r[7], exact, v.vehicle);
+    }
+    std::cout << v.vehicle << ": " << v.rows.size() << " pack_step vectors, " << exact << "/" << 3 * v.rows.size()
+              << " values bit for bit\n";
   }
 }

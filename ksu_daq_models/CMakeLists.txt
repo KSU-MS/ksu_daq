@@ -11,7 +11,7 @@ endif()
 
 find_package(tomlplusplus CONFIG REQUIRED)
 
-add_library(ksu_daq_models STATIC src/vehicle_params.cpp src/wheel_loads.cpp)
+add_library(ksu_daq_models STATIC src/vehicle_params.cpp src/wheel_loads.cpp src/pack.cpp)
 target_include_directories(ksu_daq_models PUBLIC include)
 target_link_libraries(ksu_daq_models PRIVATE tomlplusplus::tomlplusplus)
 target_compile_options(ksu_daq_models PRIVATE -Wall -Wextra)

@@ -283,3 +283,159 @@ value = 0.97
 unit = "1"
 source = "estimate"
 note = "hub gearbox efficiency"
+
+[pack.name]
+value = "COSMX144s1p"
+unit = ""
+source = "config"
+note = "the pack every variant drives with (drive()'s default)"
+
+[pack.series]
+value = 144
+unit = "1"
+source = "config"
+note = "cells in series"
+
+[pack.parallel]
+value = 1
+unit = "1"
+source = "config"
+note = "cells in parallel"
+
+[pack.capacity_ah]
+value = 13.0
+unit = "A h"
+source = "datasheet"
+note = "the pack's: cell 13 Ah x parallel; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.soc_breakpoints]
+value = [0.0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36, 0.4, 0.44, 0.48, 0.52, 0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1.0]
+unit = "1"
+source = "estimate"
+note = "breakpoints of ocv_v"
+
+[pack.ocv_v]
+value = [2.4999635194527063, 2.9401094034538975, 3.1756893130649626, 3.3073549243947693, 3.38980477786362, 3.4493949858191795, 3.4966337876026135, 3.5345501746482206, 3.563830918684019, 3.585524446584982, 3.6020141159148573, 3.6168675556766283, 3.634072847276019, 3.6570764311864807, 3.6879417352885566, 3.7268516313405082, 3.772081936521144, 3.820477287470995, 3.868364824740389, 3.91274523603881, 3.952504817164098, 3.9892963199723592, 4.027640467236714, 4.07370412472356, 4.132115231302836, 4.200078698392225]
+unit = "V"
+source = "estimate"
+note = "the cell's OCV against SOC, linear between points (Pack.ocv). NOT measured: kmslap/car/battery_soc_curves/COSMXahCurve.csv is the LG HE2 curve adjusted by hand, fitted with an 8th-order polynomial and sampled here; below SOC ~0.05 it's under v_cell_min, so the pack gives nothing there"
+
+[pack.cell_resistance]
+value = 0.0015
+unit = "ohm"
+source = "datasheet"
+note = "at 25 C. DCIR <= 1.5 mOhm (90% SOC, 25 C, 30C 10 s): an upper bound (ACIR <= 2, DCIR at 0.5C <= 5 mOhm); datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch). Pack R = cell R x series / parallel"
+
+[pack.resistance_temp_coeff]
+value = 0.02
+unit = "1/K"
+source = "estimate"
+note = "R(T) = R25 exp(-coeff (T - 25 C))"
+
+[pack.v_cell_min]
+value = 3.0
+unit = "V"
+source = "datasheet"
+note = "loaded cell voltage the BMS holds: discharge current limited to keep it; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.v_cell_max]
+value = 4.28
+unit = "V"
+source = "datasheet"
+note = "loaded cell voltage the BMS holds: charge current limited to keep it; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.discharge_continuous_a]
+value = 149.5
+unit = "A"
+source = "datasheet"
+note = "per cell (pack: x parallel); the model's discharge limit; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.discharge_peak_a]
+value = 325.0
+unit = "A"
+source = "datasheet"
+note = "per cell, for discharge_peak_s at 50% SOC, 25 C; NOT used by the model; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.discharge_peak_s]
+value = 2.0
+unit = "s"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.charge_continuous_a]
+value = 65.0
+unit = "A"
+source = "datasheet"
+note = "per cell (pack: x parallel); the charge limit once the peak's time is used; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.charge_peak_a]
+value = 234.0
+unit = "A"
+source = "datasheet"
+note = "per cell, for charge_peak_s at 50% SOC, 25 C; the model's charge limit while the peak lasts; datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.charge_peak_s]
+value = 2.0
+unit = "s"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.charge_peak_recovery]
+value = 0.1
+unit = "1"
+source = "estimate"
+note = "the charge peak's time comes back at this share of the rate it's used"
+
+[pack.cell_mass]
+value = 0.269
+unit = "kg"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.cell_heat_capacity]
+value = 1000.0000000000001
+unit = "J/(kg K)"
+source = "estimate"
+note = "typical Li-ion pouch"
+
+[pack.thermal_mass]
+value = 38736.00000000001
+unit = "J/K"
+source = "estimate"
+note = "cell_mass x cells x cell_heat_capacity"
+
+[pack.h_a]
+value = 15.0
+unit = "W/K"
+source = "estimate"
+note = "pack to ambient, no active cooling. (validation/pack_thermal.py fits the KS6e pack, a different pack with fans or not; not used here)"
+
+[pack.ambient_c]
+value = 25.0
+unit = "degC"
+source = "config"
+note = "ambient temperature"
+
+[pack.temp_max_charge_continuous_c]
+value = 55.0
+unit = "degC"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.temp_max_charge_intermittent_c]
+value = 60.0
+unit = "degC"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.temp_max_discharge_continuous_c]
+value = 45.0
+unit = "degC"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"
+
+[pack.temp_max_discharge_intermittent_c]
+value = 70.0
+unit = "degC"
+source = "datasheet"
+note = "datasheets/cosmx_95b0d0hd.toml (95B0D0HD 13 Ah pouch)"

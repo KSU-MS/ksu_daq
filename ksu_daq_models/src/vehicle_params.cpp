@@ -27,24 +27,42 @@ struct VehicleParamsReader {
     out.vehicle_ = root["vehicle"].value_or(std::string());
     out.generated_by_ = root["generated_by"].value_or(std::string());
 
-    const toml::table* car = root["car"].as_table();
-    if (car == nullptr) {
+    if (root["car"].as_table() == nullptr) {
       error = "no [car] tables";
       return std::nullopt;
     }
-    for (const auto& [key, node] : *car) {
-      const toml::table* entry = node.as_table();
-      // Booleans and strings (drivetrain choices) aren't numeric parameters; skip them
-      const auto value = entry != nullptr ? (*entry)["value"].value<double>() : std::nullopt;
-      if (!value || (*entry)["value"].is_boolean()) {
+    // Every table of tables but [sources], which only says what the source names mean
+    for (const auto& [section_name, section_node] : root) {
+      const toml::table* section = section_node.as_table();
+      if (section == nullptr || section_name.str() == "sources") {
         continue;
       }
-      Param p;
-      p.value = *value;
-      p.unit = (*entry)["unit"].value_or(std::string());
-      p.source = (*entry)["source"].value_or(std::string());
-      p.note = (*entry)["note"].value_or(std::string());
-      out.params_.emplace(std::string(key.str()), std::move(p));
+      for (const auto& [key, node] : *section) {
+        const toml::table* entry = node.as_table();
+        if (entry == nullptr) {
+          continue;
+        }
+        Param p;
+        const toml::node_view<const toml::node> value = (*entry)["value"];
+        if (value.is_array()) {
+          for (const auto& element : *value.as_array()) {
+            const auto number = element.value<double>();
+            if (!number || element.is_boolean()) {
+              error = std::string(section_name.str()) + "." + std::string(key.str()) + ": not an array of numbers";
+              return std::nullopt;
+            }
+            p.values.push_back(*number);
+          }
+        } else if (value.is_integer() || value.is_floating_point()) {
+          p.value = *value.value<double>();
+        } else {
+          continue;  // booleans and strings: drivetrain choices, not numbers
+        }
+        p.unit = (*entry)["unit"].value_or(std::string());
+        p.source = (*entry)["source"].value_or(std::string());
+        p.note = (*entry)["note"].value_or(std::string());
+        out.sections_[std::string(section_name.str())].emplace(std::string(key.str()), std::move(p));
+      }
     }
     return out;
   }
@@ -72,9 +90,13 @@ std::optional<VehicleParams> VehicleParams::parse(const std::string& text, std::
   }
 }
 
-const Param* VehicleParams::find(const std::string& name) const {
-  const auto it = params_.find(name);
-  return it != params_.end() ? &it->second : nullptr;
+const Param* VehicleParams::find(const std::string& section, const std::string& name) const {
+  const auto s = sections_.find(section);
+  if (s == sections_.end()) {
+    return nullptr;
+  }
+  const auto it = s->second.find(name);
+  return it != s->second.end() ? &it->second : nullptr;
 }
 
 }  // namespace ksu_daq::models
