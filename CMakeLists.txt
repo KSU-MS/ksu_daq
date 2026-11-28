@@ -56,6 +56,9 @@ target_link_libraries(ksu_daq_control_app PRIVATE ksu_daq_core ksu_daq_comms ksu
 install(TARGETS ksu_daq_control_app)
 
 include(CTest)
+
+add_subdirectory(ksu_daq_models)
+
 if(BUILD_TESTING)
   find_package(GTest CONFIG REQUIRED)
   include(GoogleTest)
