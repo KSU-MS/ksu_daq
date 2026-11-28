@@ -94,13 +94,13 @@ def append_proto_message_from_CAN_message(file, can_msg: can.message.Message):
     return file
 
 
-# load dbc file from the package location
+# load the dbc: a file (one vehicle's DBC), or a directory holding car.dbc
 
 if len(sys.argv) > 1:
     path_to_dbc = sys.argv[1]
 else:
     path_to_dbc = os.environ.get("DBC_PATH")
-full_path = os.path.join(path_to_dbc, "car.dbc")
+full_path = path_to_dbc if os.path.isfile(path_to_dbc) else os.path.join(path_to_dbc, "car.dbc")
 db = cantools.database.load_file(full_path)
 with open("hytech.proto", "w+") as proto_file:
     proto_file.write('syntax = "proto3";\n\n')

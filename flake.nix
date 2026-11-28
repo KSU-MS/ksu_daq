@@ -24,11 +24,19 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
 
+      # The cars ksu-ms-dbc builds a DBC for (car_<vehicle>.dbc); one C++ logger build each.
+      vehicles = builtins.attrNames (builtins.fromJSON
+        (builtins.readFile "${can_pkg_flake}/gen_tool/vehicles.json")).vehicles;
+      perVehicle = f: nixpkgs.lib.genAttrs vehicles f;
+
       my_overlays = [
         (final: prev: {
           py_data_acq_pkg = final.callPackage ./default.nix { };
           py_dbc_proto_gen_pkg = final.callPackage ./dbc_proto_gen_script.nix { };
           proto_gen_pkg = final.callPackage ./dbc_proto_bin_gen.nix { };
+          foxglove-sdk = final.callPackage ./nix/foxglove-sdk.nix { };
+          ksu_can = perVehicle (vehicle: final.callPackage ./nix/vehicle-can.nix { inherit vehicle; });
+          ksu_daq = perVehicle (vehicle: final.callPackage ./nix/ksu-daq-cpp.nix { inherit vehicle; });
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (import ./nix/python-packages.nix { inherit (final) fetchgit; })
             (pyfinal: pyprev: {
@@ -57,10 +65,12 @@
       };
 
       packages = forAllSystems (pkgs: {
-        inherit (pkgs) py_data_acq_pkg py_dbc_proto_gen_pkg proto_gen_pkg can_pkg;
+        inherit (pkgs) py_data_acq_pkg py_dbc_proto_gen_pkg proto_gen_pkg can_pkg foxglove-sdk;
         hytech_np_proto_py = pkgs.python3Packages.hytech_np_proto_py;
         default = pkgs.py_data_acq_pkg;
-      });
+      }
+      // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu-can-${vehicle}" pkg) pkgs.ksu_can
+      // nixpkgs.lib.mapAttrs' (vehicle: pkg: nixpkgs.lib.nameValuePair "ksu_daq-${vehicle}" pkg) pkgs.ksu_daq);
 
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell rec {
