@@ -8,7 +8,7 @@
 
 # The C++ logger (`ksu_daq`)
 
-Replacing the Python one; see the design doc for why and how. One build per vehicle in
+Replacing the Python one; see the [design doc](docs/design.md) for why and how. One build per vehicle in
 ksu-ms-dbc's `vehicles.json`, with that vehicle's DBC and schema compiled in:
 
     nix build .#ksu_daq-4wd_dti        # .#ksu_daq is the default vehicle
